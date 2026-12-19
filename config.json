@@ -1,6 +1,6 @@
 {
-  "build": 6,
-  "notes": "Learns your bike from dashboard readings, and plans now allow for headwinds and tailwinds.",
+  "build": 7,
+  "notes": "My places: save your apartment or any spot the map does not know. Better search with two free map engines.",
   "apk": {
     "versionCode": 4,
     "url": "https://spnk89z-cyber.github.io/ride-planner/downloads/RidePlanner.apk",

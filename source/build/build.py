@@ -5,12 +5,12 @@ import app_dex
 from resgen import Elem, axml, arsc_multi, config
 
 HERE = os.path.dirname(os.path.abspath(__file__)); OUT = os.path.join(HERE, 'out'); os.makedirs(OUT, exist_ok=True)
-PKG, VC, VN = 'com.t30.rideplanner', 3, '3.0'
+PKG, VC, VN = 'com.t30.rideplanner', 4, '4.0'
 ICONS = '/home/claude/rp/icons'
 A = 'android'
 
 def manifest():
-    perms = ['INTERNET', 'ACCESS_NETWORK_STATE', 'ACCESS_FINE_LOCATION', 'ACCESS_COARSE_LOCATION', 'VIBRATE']
+    perms = ['INTERNET', 'ACCESS_NETWORK_STATE', 'ACCESS_FINE_LOCATION', 'ACCESS_COARSE_LOCATION', 'VIBRATE', 'REQUEST_INSTALL_PACKAGES']
     act = Elem('activity', [(A, 'name', 'str', PKG + '.MainActivity'), (A, 'exported', 'bool', True), (A, 'configChanges', 'hex', 0x0FA0), (A, 'windowSoftInputMode', 'hex', 0x10)],
                [Elem('intent-filter', [], [Elem('action', [(A, 'name', 'str', 'android.intent.action.MAIN')]), Elem('category', [(A, 'name', 'str', 'android.intent.category.LAUNCHER')])])])
     app = Elem('application', [(A, 'label', 'str', 'Ride Planner'), (A, 'icon', 'ref', 0x7f010000), (A, 'theme', 'ref', 0x01030009), (A, 'hardwareAccelerated', 'bool', True)], [act])

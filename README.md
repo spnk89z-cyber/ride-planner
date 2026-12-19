@@ -24,6 +24,15 @@ If the app breaks after an update, it automatically falls back to the version bu
 - `aiProxy` in `config.json`: see `ai-proxy/README.md`.
 - **New Android app version** (only needed for changes to the Android shell itself): upload a new APK to `downloads/` and raise `apk.versionCode`. Riders see a "New app version" button.
 
+## Updates for riders
+
+- **App updates** (most changes): edit `app.html`, raise `rp-build` and `config.json` → `build` to the same number, commit. Riders' apps download it in the background and offer **Restart now**; it also applies on the next app start.
+- **Android app updates** (rare): replace `downloads/RidePlanner.apk` with a new APK signed with your key, and raise `apk.versionCode`. From app version 4, riders tap **Update app**, the APK downloads inside the app, and the install screen opens by itself; Android always asks the rider to tap Install once.
+
+## Rider feedback
+
+Riders tap **Settings → Request a feature / Report a problem**. Requests arrive as GitHub Issues on this repo, with app version, bike and recent error messages attached.
+
 ## Source
 
 `source/` holds the editable app (`app.src.html`), the APK build tools (written in Python, no Android SDK needed) and the icon generator. The signing key is **not** in this repo; keep your copy private, because Android only installs updates signed with the same key.

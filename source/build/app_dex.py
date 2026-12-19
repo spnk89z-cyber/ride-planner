@@ -162,10 +162,92 @@ bridge_open = Method(BRIDGE, 'open', 'V', [STR], PUB, 3, [
     ('move-exception', 'v0'),
     ('return-void',)], annotate=True, tries=('ts', 'te', 'h'))
 
+bridge_lang = Method(BRIDGE, 'lang', 'V', [STR], PUB, 2, [
+    ('label', 'ts'),
+    ('invoke-static', ['p1'], m('Ljava/util/Locale;', 'forLanguageTag', 'Ljava/util/Locale;', STR)),
+    ('move-result-object', 'v0'),
+    ('iget-object', 'v1', 'p0', F_TTS),
+    ('invoke-virtual', ['v1', 'v0'], m(TTS, 'setLanguage', 'I', 'Ljava/util/Locale;')),
+    ('label', 'te'),
+    ('return-void',),
+    ('label', 'h'),
+    ('move-exception', 'v0'),
+    ('return-void',)], annotate=True, tries=('ts', 'te', 'h'))
+
+DM, REQ, RECV = 'Landroid/app/DownloadManager;', 'Landroid/app/DownloadManager$Request;', PKG + 'Recv;'
+BR, IFL, CS = 'Landroid/content/BroadcastReceiver;', 'Landroid/content/IntentFilter;', 'Ljava/lang/CharSequence;'
+APKMIME = 'application/vnd.android.package-archive'
+
+bridge_update = Method(BRIDGE, 'update', 'V', [STR], PUB, 6, [
+    ('label', 'ts'),
+    ('iget-object', 'v0', 'p0', F_ACT),
+    ('const-string', 'v1', s('download')),
+    ('invoke-virtual', ['v0', 'v1'], m(ACT, 'getSystemService', OBJ, STR)),
+    ('move-result-object', 'v2'),
+    ('check-cast', 'v2', t(DM)),
+    ('invoke-static', ['p1'], m(URI, 'parse', URI, STR)),
+    ('move-result-object', 'v1'),
+    ('new-instance', 'v3', t(REQ)),
+    ('invoke-direct', ['v3', 'v1'], m(REQ, '<init>', 'V', URI)),
+    ('const-string', 'v1', s(APKMIME)),
+    ('invoke-virtual', ['v3', 'v1'], m(REQ, 'setMimeType', REQ, STR)),
+    ('const-string', 'v1', s('Ride Planner update')),
+    ('invoke-virtual', ['v3', 'v1'], m(REQ, 'setTitle', REQ, CS)),
+    ('const/4', 'v1', 1),
+    ('invoke-virtual', ['v3', 'v1'], m(REQ, 'setNotificationVisibility', REQ, 'I')),
+    ('const-string', 'v1', s('Download')),
+    ('const-string', 'v4', s('RidePlanner-update.apk')),
+    ('invoke-virtual', ['v3', 'v0', 'v1', 'v4'], m(REQ, 'setDestinationInExternalFilesDir', REQ, CTX, STR, STR)),
+    ('new-instance', 'v1', t(RECV)),
+    ('invoke-direct', ['v1'], m(RECV, '<init>', 'V')),
+    ('new-instance', 'v4', t(IFL)),
+    ('const-string', 'v5', s('android.intent.action.DOWNLOAD_COMPLETE')),
+    ('invoke-direct', ['v4', 'v5'], m(IFL, '<init>', 'V', STR)),
+    ('invoke-virtual', ['v0', 'v1', 'v4'], m(ACT, 'registerReceiver', INTENT, BR, IFL)),
+    ('invoke-virtual', ['v2', 'v3'], m(DM, 'enqueue', 'J', REQ)),
+    ('move-result-wide', 'v4'),
+    ('label', 'te'),
+    ('return-void',),
+    ('label', 'h'),
+    ('move-exception', 'v0'),
+    ('return-void',)], annotate=True, tries=('ts', 'te', 'h'))
+
+recv_init = Method(RECV, '<init>', 'V', [], PUB | CONS, 0, [
+    ('invoke-direct', ['p0'], m(BR, '<init>', 'V')),
+    ('return-void',)])
+
+recv_on = Method(RECV, 'onReceive', 'V', [CTX, INTENT], PUB, 5, [
+    ('label', 'ts'),
+    ('const-string', 'v0', s('extra_download_id')),
+    ('const-wide/16', 'v1', -1),
+    ('invoke-virtual', ['p2', 'v0', 'v1', 'v2'], m(INTENT, 'getLongExtra', 'J', STR, 'J')),
+    ('move-result-wide', 'v1'),
+    ('const-string', 'v0', s('download')),
+    ('invoke-virtual', ['p1', 'v0'], m(CTX, 'getSystemService', OBJ, STR)),
+    ('move-result-object', 'v3'),
+    ('check-cast', 'v3', t(DM)),
+    ('invoke-virtual', ['v3', 'v1', 'v2'], m(DM, 'getUriForDownloadedFile', URI, 'J')),
+    ('move-result-object', 'v3'),
+    ('if-eqz', 'v3', 'te'),
+    ('new-instance', 'v0', t(INTENT)),
+    ('const-string', 'v4', s('android.intent.action.VIEW')),
+    ('invoke-direct', ['v0', 'v4'], m(INTENT, '<init>', 'V', STR)),
+    ('const-string', 'v4', s(APKMIME)),
+    ('invoke-virtual', ['v0', 'v3', 'v4'], m(INTENT, 'setDataAndType', INTENT, URI, STR)),
+    ('const', 'v4', 0x10000001),
+    ('invoke-virtual', ['v0', 'v4'], m(INTENT, 'addFlags', INTENT, 'I')),
+    ('invoke-virtual', ['p1', 'v0'], m(CTX, 'startActivity', 'V', INTENT)),
+    ('label', 'te'),
+    ('return-void',),
+    ('label', 'h'),
+    ('move-exception', 'v0'),
+    ('return-void',)], tries=('ts', 'te', 'h'))
+
 classes = [
     ClassDef(MAIN, ACT, [('web', WV, 0x1)], [main_init, main_create, main_back]),
     ClassDef(CHROME, WCC, [], [chrome_init, chrome_geo]),
-    ClassDef(BRIDGE, OBJ, [('act', ACT, 0x1), ('tts', TTS, 0x1)], [bridge_init, bridge_speak, bridge_share, bridge_open], annotation_type=JSI),
+    ClassDef(BRIDGE, OBJ, [('act', ACT, 0x1), ('tts', TTS, 0x1)], [bridge_init, bridge_speak, bridge_share, bridge_open, bridge_lang, bridge_update], annotation_type=JSI),
+    ClassDef(RECV, BR, [], [recv_init, recv_on]),
 ]
 
 

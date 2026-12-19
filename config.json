@@ -1,10 +1,10 @@
 {
-  "build": 3,
-  "notes": "",
+  "build": 4,
+  "notes": "Languages, speed limits, safety alerts, offline maps, group rides and more.",
   "apk": {
-    "versionCode": 3,
+    "versionCode": 4,
     "url": "https://spnk89z-cyber.github.io/ride-planner/downloads/RidePlanner.apk",
-    "notes": "New Android app version with a fresh icon."
+    "notes": "Spoken directions in your language, and future updates install from inside the app."
   },
   "aiProxy": "",
   "announcement": "",

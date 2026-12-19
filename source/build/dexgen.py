@@ -66,12 +66,12 @@ OPS = {
     'const/4': 0x12, 'const/16': 0x13, 'const': 0x14, 'const-string': 0x1a, 'new-instance': 0x22,
     'new-array': 0x23, 'aput-object': 0x4d, 'iget-object': 0x54, 'iput-object': 0x5b,
     'move-result': 0x0a, 'move-result-object': 0x0c, 'move-exception': 0x0d, 'return-void': 0x0e,
-    'if-eqz': 0x38, 'goto': 0x28, 'invoke-virtual': 0x6e, 'invoke-super': 0x6f,
+    'if-eqz': 0x38, 'check-cast': 0x1f, 'move-result-wide': 0x0b, 'const-wide/16': 0x16, 'goto': 0x28, 'invoke-virtual': 0x6e, 'invoke-super': 0x6f,
     'invoke-direct': 0x70, 'invoke-static': 0x71, 'invoke-interface': 0x72,
 }
 SIZES = {'const/4': 1, 'const/16': 2, 'const': 3, 'const-string': 2, 'new-instance': 2, 'new-array': 2,
          'aput-object': 2, 'iget-object': 2, 'iput-object': 2, 'move-result': 1, 'move-result-object': 1,
-         'move-exception': 1, 'return-void': 1, 'if-eqz': 2, 'goto': 1}
+         'move-exception': 1, 'return-void': 1, 'if-eqz': 2, 'goto': 1, 'check-cast': 2, 'move-result-wide': 1, 'const-wide/16': 2}
 
 
 def isize(ins):
@@ -168,6 +168,10 @@ class Dex:
             elif op == 'const':
                 v = ins[2] & 0xFFFFFFFF
                 units += [o | R(ins[1]) << 8, v & 0xFFFF, v >> 16]
+            elif op == 'const-wide/16':
+                units += [o | R(ins[1]) << 8, ins[2] & 0xFFFF]
+            elif op == 'check-cast':
+                units += [o | R(ins[1]) << 8, self.tidx[ins[2][1]]]
             elif op == 'const-string':
                 units += [o | R(ins[1]) << 8, self.sidx[ins[2][1]]]
             elif op == 'new-instance':
@@ -179,7 +183,7 @@ class Dex:
             elif op in ('iget-object', 'iput-object'):
                 f = ins[3]
                 units += [o | R(ins[1]) << 8 | R(ins[2]) << 12, self.fidx[(f[1], f[2], f[3])]]
-            elif op in ('move-result', 'move-result-object', 'move-exception'):
+            elif op in ('move-result', 'move-result-object', 'move-exception', 'move-result-wide'):
                 units += [o | R(ins[1]) << 8]
             elif op == 'return-void':
                 units += [o]

@@ -54,7 +54,7 @@ def main(path):
     NAMES = {0x12: 'const/4', 0x13: 'const/16', 0x14: 'const', 0x1a: 'const-string', 0x22: 'new-instance', 0x23: 'new-array',
              0x4d: 'aput-object', 0x54: 'iget-object', 0x5b: 'iput-object', 0x0a: 'move-result', 0x0c: 'move-result-object',
              0x0d: 'move-exception', 0x0e: 'return-void', 0x38: 'if-eqz', 0x28: 'goto', 0x6e: 'invoke-virtual',
-             0x6f: 'invoke-super', 0x70: 'invoke-direct', 0x71: 'invoke-static', 0x72: 'invoke-interface'}
+             0x6f: 'invoke-super', 0x70: 'invoke-direct', 0x71: 'invoke-static', 0x72: 'invoke-interface', 0x1f: 'check-cast', 0x0b: 'move-result-wide', 0x16: 'const-wide/16'}
     for ci in range(nc):
         cls, acc, sup, itf, src, ann, cd, sv = struct.unpack_from('<8I', b, co + 32 * ci)
         print(f'\n.class {types[cls]} extends {types[sup]} ann_off={ann}')
@@ -93,6 +93,11 @@ def main(path):
                         print(f'    {pc:3} const/16 r{A}, {u[pc+1]}'); pc += 2
                     elif nm_ == 'const':
                         print(f'    {pc:3} const r{A}, {hex(u[pc+1] | u[pc+2] << 16)}'); pc += 3
+                    elif nm_ == 'check-cast':
+                        print(f'    {pc:3} check-cast r{A}, {types[u[pc+1]]}'); pc += 2
+                    elif nm_ == 'const-wide/16':
+                        v=u[pc+1]; v=v-65536 if v>32767 else v
+                        print(f'    {pc:3} const-wide/16 r{A}, {v}'); pc += 2
                     elif nm_ == 'const-string':
                         print(f'    {pc:3} const-string r{A}, "{strs[u[pc+1]]}"'); pc += 2
                     elif nm_ == 'new-instance':

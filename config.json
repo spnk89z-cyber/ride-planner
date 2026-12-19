@@ -1,6 +1,6 @@
 {
-  "build": 4,
-  "notes": "Languages, speed limits, safety alerts, offline maps, group rides and more.",
+  "build": 5,
+  "notes": "Range now changes with your speed, plus speed-drain alerts and faster Raptee charging estimates.",
   "apk": {
     "versionCode": 4,
     "url": "https://spnk89z-cyber.github.io/ride-planner/downloads/RidePlanner.apk",

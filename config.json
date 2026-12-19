@@ -1,6 +1,6 @@
 {
-  "build": 9,
-  "notes": "Voice search, charger reviews and photos from riders.",
+  "build": 10,
+  "notes": "Navigation line now looks like Google Maps.",
   "apk": {
     "versionCode": 5,
     "url": "https://spnk89z-cyber.github.io/ride-planner/downloads/RidePlanner.apk",

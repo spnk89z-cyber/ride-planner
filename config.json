@@ -1,6 +1,6 @@
 {
-  "build": 14,
-  "notes": "Red light and traffic cameras with spoken alerts; report cameras from the map.",
+  "build": 15,
+  "notes": "Traffic signals on your route, with signal waits in arrival times.",
   "apk": {
     "versionCode": 5,
     "url": "https://spnk89z-cyber.github.io/ride-planner/downloads/RidePlanner.apk",

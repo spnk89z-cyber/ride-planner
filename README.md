@@ -2,7 +2,7 @@
 
 A free ride-planning and navigation app for motorcycle and scooter riders: electric or petrol, any make. Live map, real road routes, charging or fuel stops planned from your bike's range, rest pitstops, weather, hills, turn-by-turn ride mode with voice, SOS, ride history and a free AI co-rider.
 
-- **Android app:** [downloads/RidePlanner.apk](downloads/RidePlanner.apk)
+- **Android app:** https://spnk89z-cyber.github.io/ride-planner/download/ (download page with install steps)
 - **Use in a browser:** https://spnk89z-cyber.github.io/ride-planner/
 
 ## How updates reach every rider

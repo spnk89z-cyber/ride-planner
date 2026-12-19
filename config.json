@@ -1,6 +1,6 @@
 {
-  "build": 13,
-  "notes": "Your position marker always shows during a ride.",
+  "build": 14,
+  "notes": "Red light and traffic cameras with spoken alerts; report cameras from the map.",
   "apk": {
     "versionCode": 5,
     "url": "https://spnk89z-cyber.github.io/ride-planner/downloads/RidePlanner.apk",

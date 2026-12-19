@@ -1,6 +1,6 @@
 {
-  "build": 10,
-  "notes": "Navigation line now looks like Google Maps.",
+  "build": 11,
+  "notes": "Google-style navigation line; other route options hidden while riding.",
   "apk": {
     "versionCode": 5,
     "url": "https://spnk89z-cyber.github.io/ride-planner/downloads/RidePlanner.apk",

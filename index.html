@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="rp-build" content="7">
+<meta name="rp-build" content="8">
 <script>window.NATIVE_VC=window.NATIVE_VC||null;window.__rpSkip=0;(function(){var B=+((document.querySelector('meta[name=rp-build]')||{}).content||0);try{var o=JSON.parse(localStorage.getItem('rp.ota')||'null');if(o&&o.build>B&&o.html){o.tries=(o.tries||0)+1;if(!o.ok&&o.tries>3){localStorage.removeItem('rp.ota');return}localStorage.setItem('rp.ota',JSON.stringify(o));window.__rpSkip=1;setTimeout(function(){document.open();document.write(o.html);document.close()},0)}}catch(e){}})()</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <meta name="rp-app" content="RIDE_PLANNER_APP">
@@ -139,6 +139,8 @@ body.riding .chips{display:none}
 .bike i svg{width:15px;height:15px}
 .bike em{font-style:normal;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 </style>
+<div id="chooser" hidden><div id="chTop"><b id="chTitle">Move the map to the spot</b><small id="chWhere"></small></div><div id="chPin"><svg viewBox="0 0 24 24" width="44" height="44"><path d="M12 22s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12z" fill="#e5484d" stroke="#fff" stroke-width="1.5"/><circle cx="12" cy="10" r="2.6" fill="#fff"/></svg></div><div id="chBar"><button class="btn" data-act="chcancel">Cancel</button><button class="btn p" id="chOk" data-act="chok">Set destination</button></div></div>
+<style>#chooser{position:fixed;inset:0;z-index:60;pointer-events:none}#chTop,#chBar{pointer-events:auto;position:absolute;left:12px;right:12px;background:var(--card,#fff);color:var(--ink,#111);border-radius:16px;box-shadow:0 6px 24px rgba(0,0,0,.25);padding:12px 14px}#chTop{top:calc(12px + env(safe-area-inset-top));display:grid;gap:2px}#chTop small{opacity:.7;font-size:13px}#chBar{bottom:calc(16px + env(safe-area-inset-bottom));display:flex;gap:10px}#chBar .btn{flex:1}#chPin{position:fixed;transform:translate(-50%,-100%);filter:drop-shadow(0 3px 4px rgba(0,0,0,.35))}#chPin:after{content:"";position:absolute;left:50%;bottom:-3px;width:8px;height:4px;margin-left:-4px;border-radius:50%;background:rgba(0,0,0,.35)}</style>
 <section id="sheet"><div class="grab" id="grab"><i></i></div><div id="sb">
 
 <style>
@@ -222,10 +224,10 @@ details[open]>summary::after{transform:rotate(-135deg);margin-top:8px}
 .brief h3{display:flex;gap:8px;align-items:center;margin-bottom:6px}
 </style>
 <div data-view="plan">
- <div class="vh"><h2 id="planH">Where to?</h2><button class="bike" data-act="bike"><i><svg class="i" viewBox="0 0 24 24"><circle cx="5.5" cy="16.5" r="3.5"/><circle cx="18.5" cy="16.5" r="3.5"/><path d="M5.5 16.5 9 9h5l4.5 7.5M14 9l-1.5-3H10M9 9l3 7.5h6.5"/></svg></i><em id="bikeName">Choose bike</em></button></div>
+ <div class="vh"><button class="ib" id="srchX" data-act="closesearch" hidden aria-label="Close search" style="margin-right:4px"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button><h2 id="planH">Where to?</h2><button class="bike" data-act="bike"><i><svg class="i" viewBox="0 0 24 24"><circle cx="5.5" cy="16.5" r="3.5"/><circle cx="18.5" cy="16.5" r="3.5"/><path d="M5.5 16.5 9 9h5l4.5 7.5M14 9l-1.5-3H10M9 9l3 7.5h6.5"/></svg></i><em id="bikeName">Choose bike</em></button></div>
  <div id="editor">
   <div class="stops" id="stops"></div>
-  <div class="row" style="margin-top:10px"><button class="btn s" data-act="add"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span data-t="addStop">Add stop</span></button><button class="btn s" data-act="rev"><svg class="i" viewBox="0 0 24 24"><path d="M7 4v16M7 20l-3-3M7 20l3-3M17 20V4M17 4l-3 3M17 4l3 3"/></svg><span data-t="swap">Swap</span></button><button class="btn s p" data-act="plan" style="margin-left:auto"><span data-t="planRide">Plan ride</span></button></div>
+  <div class="row" style="margin-top:10px"><button class="btn s" data-act="add"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span data-t="addStop">Add stop</span></button><button class="btn s" data-act="rev"><svg class="i" viewBox="0 0 24 24"><path d="M7 4v16M7 20l-3-3M7 20l3-3M17 20V4M17 4l-3 3M17 4l3 3"/></svg><span data-t="swap">Swap</span></button><button class="btn s" data-act="choose"><svg class="i" viewBox="0 0 24 24"><path d="M12 22s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></svg><span>Choose on map</span></button><button class="btn s p" data-act="plan" style="margin-left:auto"><span data-t="planRide">Plan ride</span></button></div>
   <div class="recent" id="recent"></div>
   <div class="aiask"><svg class="i" viewBox="0 0 24 24" style="color:#7b5cff"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/></svg><input id="aiPlanIn" placeholder="Describe your ride, e.g. Bengaluru to Coorg via Mysuru" enterkeyhint="go"><button class="btn s p" data-act="aiplan">Plan</button></div>
  </div>
@@ -498,7 +500,25 @@ const SH={vis:0,snap:'half'};
 function sheetH(){return Math.max(320,innerHeight-$('tabs').offsetHeight)}
 function snaps(){const H=sheetH();return{peek:Math.round(H*(RIDE?0.30:0.32)),half:Math.round(H*0.56),full:H-Math.round(Math.min(90,H*0.1))}}
 function applySheet(v,anim){const S2=snaps();const H=S2.full;SH.vis=v;const s=$('sheet');s.style.height=H+'px';s.style.transition=anim?'transform .3s cubic-bezier(.2,.8,.2,1)':'none';s.style.transform=`translateY(${Math.round(H-v)}px)`;document.documentElement.style.setProperty('--vis',Math.round(v)+'px')}
-function setSheet(n,anim){SH.snap=n;applySheet(snaps()[n],anim!==false);clearTimeout(setSheet.t);setSheet.t=setTimeout(()=>{mapResize();drawChart()},320)}
+let SEARCHOPEN=false,CHOOSE=null;
+function srchSync(n){const open=n==='full'&&!$('editor').hidden&&!RIDE&&!CHOOSE;const x=$('srchX');if(x)x.hidden=!open;if(open&&!SEARCHOPEN){SEARCHOPEN=true;try{if(!(history.state&&history.state.search))history.pushState({search:1,tab:'plan'},'')}catch(e){}}else if(!open)SEARCHOPEN=false}
+function doCloseSearch(){SEARCHOPEN=false;clearTimeout(geoT);try{document.activeElement&&document.activeElement.blur()}catch(e){}document.querySelectorAll('.sug').forEach(e=>e.hidden=true);if(R&&T.stops.every(s2=>s2.lat!=null))editMode(false);setSheet(R?'half':'peek')}
+function closeSearch(){if(history.state&&history.state.search){try{history.back();return}catch(e){}}doCloseSearch()}
+function mapCtr(){const c=MA.m.getCenter();return{lat:+c.lat,lng:+c.lng}}
+function chooseStart(i){if(!MA.ready){toast('The map is still loading');return}if(i==null||i<0){const e=T.stops.findIndex((s2,k)=>k>0&&s2.lat==null);i=e<0?T.stops.length-1:e}
+ clearTimeout(geoT);CHOOSE={i,last:'',name:'',t:0};SEARCHOPEN=false;try{document.activeElement&&document.activeElement.blur()}catch(e){}document.querySelectorAll('.sug').forEach(e=>e.hidden=true);
+ const n=T.stops.length;$('chOk').textContent=i===0?'Set as start':i===n-1?'Set destination':'Set this stop';$('chooser').hidden=false;$('srchX').hidden=true;
+ const s0=T.stops[i];if(s0&&s0.lat!=null)mapCenterOn(s0,16);else if(T.stops[0]&&T.stops[0].lat!=null&&i>0)mapCenterOn(T.stops[0],15);
+ SH.snap='peek';applySheet(0,true);try{history.pushState({choose:1,tab:'plan'},'')}catch(e){}
+ const rc=MA.m.getContainer().getBoundingClientRect(),pin=$('chPin');pin.style.left=(rc.left+rc.width/2)+'px';pin.style.top=(rc.top+rc.height/2)+'px';
+ clearInterval(chooseStart.iv);chooseStart.iv=setInterval(chooseTick,400);chooseTick()}
+function chooseTick(){if(!CHOOSE)return;const c=mapCtr(),k=c.lat.toFixed(5)+','+c.lng.toFixed(5);if(k!==CHOOSE.last){CHOOSE.last=k;CHOOSE.t=Date.now();CHOOSE.name='';$('chWhere').textContent=`${c.lat.toFixed(5)}, ${c.lng.toFixed(5)} · ${where(c)}`;return}
+ if(!CHOOSE.name&&!CHOOSE.busy&&Date.now()-CHOOSE.t>900&&navigator.onLine!==false){CHOOSE.busy=1;const kk=k;fetchJ(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&addressdetails=1&accept-language=en&lat=${c.lat}&lon=${c.lng}`,{},8000).then(j=>{if(CHOOSE&&CHOOSE.last===kk){const a=j.address||{};CHOOSE.name=j.name||[a.house_number,a.road].filter(Boolean).join(' ')||a.neighbourhood||a.suburb||shortName(j)||'';$('chWhere').textContent=(CHOOSE.name?CHOOSE.name+' · ':'')+(j.display_name||'').split(',').slice(1,3).join(',').trim()}}).catch(()=>{}).finally(()=>{if(CHOOSE)CHOOSE.busy=0})}}
+function chooseEnd(ok){if(!CHOOSE)return;const ch=CHOOSE;CHOOSE=null;clearInterval(chooseStart.iv);$('chooser').hidden=true;
+ if(ok){const c=mapCtr(),nm=ch.name||`Pin near ${near(c).name}`;T.stops[ch.i]={name:nm,lat:c.lat,lng:c.lng};addRecent(T.stops[ch.i]);saveTrip();renderStops();
+  setSheet('half');if(T.stops.every(s2=>s2.lat!=null))autoPlan();else{editMode(true)}toast(`${nm} set. Long-press it on the map to save it as My place.`)}
+ else setSheet(R?'half':'peek')}
+function setSheet(n,anim){srchSync(n);SH.snap=n;applySheet(snaps()[n],anim!==false);clearTimeout(setSheet.t);setSheet.t=setTimeout(()=>{mapResize();drawChart()},320)}
 {let d=null;const sh=$('sheet'),sb=$('sb');
  sh.addEventListener('touchstart',e=>{if(e.touches.length>1||e.target.closest('input,select,textarea,.alts,.wx,.recent,.qchips'))return;const g=!!e.target.closest('.grab');if(!g&&sb.scrollTop>2)return;d={y0:e.touches[0].clientY,v0:SH.vis,g,on:false,t0:Date.now()}},{passive:true});
  sh.addEventListener('touchmove',e=>{if(!d)return;const dy=e.touches[0].clientY-d.y0;const S2=snaps();if(!d.on){if(Math.abs(dy)<8)return;if(!d.g&&((dy<0&&SH.vis>=S2.full-2)||(dy>0&&sb.scrollTop>2))){d=null;return}d.on=true}e.preventDefault();applySheet(Math.max(S2.peek*0.75,Math.min(S2.full,d.v0-dy)),false)},{passive:false});
@@ -602,16 +622,16 @@ function onStopInput(i,v){T.stops[i]={name:v,lat:null,lng:null};const c=coordsOf
  saveTrip();const q=v.trim().toLowerCase();
  const loc=q?PLACES.filter(p=>p.name.toLowerCase().includes(q)).slice(0,4).map(p=>Object.assign({sub:'My place'},p)).concat(recent.filter(p=>p.name.toLowerCase().includes(q)).slice(0,3).map(p=>Object.assign({sub:'Recent'},p)).concat(CITIES.filter(x=>x[0].toLowerCase().includes(q)).slice(0,5).map(x=>({name:x[0],sub:'City',lat:x[1],lng:x[2]})))):[];
  if(/goo\.gl|maps\.app/i.test(v)&&!c)toast('Short Google links cannot be read here. In Google Maps, long-press the spot, copy the numbers shown at the top, and paste them here.');
- SUG[i]=loc;showSug(i);clearTimeout(geoT);
+ SUG[i]=q?[{name:'Choose on map',sub:'Drop a pin anywhere, like Google Maps',act:'choose'}].concat(loc):loc;showSug(i);clearTimeout(geoT);
  if(q.length>=3&&navigator.onLine!==false)geoT=setTimeout(async()=>{const bias=(T.stops[0]&&T.stops[0].lat!=null)?T.stops[0]:null;
   const [a,b]=await Promise.allSettled([fetchJ(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&countrycodes=in&addressdetails=1&accept-language=en&q=${encodeURIComponent(v)}`,{},12000),
    fetchJ(`https://photon.komoot.io/api/?q=${encodeURIComponent(v)}&limit=6&lang=en&bbox=68,6,98,37${bias?`&lat=${bias.lat.toFixed(3)}&lon=${bias.lng.toFixed(3)}`:''}`,{},12000)]);
-  if(!$('st'+i)||$('st'+i).value!==v)return;
+  if(!$('st'+i)||$('st'+i).value!==v||document.activeElement!==$('st'+i))return;
   const n1=a.status==='fulfilled'&&Array.isArray(a.value)?a.value.map(r=>({name:shortName(r),sub:(r.display_name||'').split(',').slice(1,4).join(',').trim(),lat:+r.lat,lng:+r.lon})):[];
   const n2=b.status==='fulfilled'&&b.value&&b.value.features?b.value.features.map(f=>{const p=f.properties||{},g=f.geometry&&f.geometry.coordinates;return g?{name:p.name||p.street||p.district||p.city,sub:[p.district||p.locality,p.city,p.state].filter(Boolean).filter(x=>x!==p.name).join(', '),lat:+g[1],lng:+g[0]}:null}).filter(x=>x&&x.name):[];
   const all=[];for(const r of loc.concat(n1,n2))if(!all.some(x=>hav(x,r)<0.15&&x.name.toLowerCase()===r.name.toLowerCase()))all.push(r);
-  SUG[i]=all.slice(0,10);if(SUG[i].length===loc.length&&!loc.length)SUG[i]=[{name:'Not found? Save it as My place',sub:'Long-press the spot on the map, or save where you are now',act:'places'}];showSug(i)},500)}
-function showSug(i){const el=$('sg'+i);if(!el)return;const L2=SUG[i]||[];el.hidden=!L2.length;el.innerHTML=L2.map((s,j)=>`<button data-act="${s.act||'pick'}" data-i="${i}" data-j="${j}">${s.sub==='Recent'?IC.clock:s.sub==='My place'?IC.spark:IC.pin}<span><b>${esc(s.name)}</b><small>${esc(s.sub||'')}</small></span></button>`).join('')}
+  SUG[i]=[{name:'Choose on map',sub:'Drop a pin anywhere, like Google Maps',act:'choose'}].concat(all.filter(x=>x.act!=='choose')).slice(0,11);if(SUG[i].length<=1&&!loc.filter(x=>x.act!=='choose').length)SUG[i]=[{name:'Not found? Save it as My place',sub:'Long-press the spot on the map, or save where you are now',act:'places'}];showSug(i)},500)}
+function showSug(i){const el=$('sg'+i);if(!el)return;const L2=SUG[i]||[];el.hidden=!L2.length;el.innerHTML=L2.map((s,j)=>`<button data-act="${s.act||'pick'}" data-i="${i}" data-j="${j}">${s.act==='choose'?IC.gps:s.sub==='Recent'?IC.clock:s.sub==='My place'?IC.spark:IC.pin}<span><b>${esc(s.name)}</b><small>${esc(s.sub||'')}</small></span></button>`).join('')}
 function pick(i,j){const s=(SUG[i]||[])[j];if(!s)return;T.stops[i]={name:s.name,lat:s.lat,lng:s.lng};addRecent(T.stops[i]);saveTrip();renderStops();autoPlan()}
 function autoPlan(){clearTimeout(autoT);if(T.stops.every(s=>s.lat!=null))autoT=setTimeout(planRide,250)}
 function getPos(ms){return new Promise((res,rej)=>{if(!navigator.geolocation)return rej(new Error('no gps'));navigator.geolocation.getCurrentPosition(res,rej,{enableHighAccuracy:true,timeout:ms||15000,maximumAge:20000})})}
@@ -952,7 +972,7 @@ function show(tab,push){if(!document.querySelector(`[data-view="${tab}"]`))tab='
  document.querySelectorAll('[data-view]').forEach(s=>s.hidden=s.dataset.view!==tab);document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-current',b.dataset.tab===tab?'page':'false'));
  $('sb').scrollTop=0;setSheet(tab==='trips'||tab==='settings'?'full':tab==='ride'?(RIDE?'peek':'peek'):tab==='stations'?'half':(R?'half':'half'));if(tab==='ride')renderHud();if(tab==='trips')renderTrips();$('layers').hidden=true}
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b)show(b.dataset.tab)});
-onWin('popstate',e=>{if(!$('modal').hidden){if(!S.bike){history.pushState({modal:1},'');return}closeModal();return}if(!$('layers').hidden){$('layers').hidden=true;return}show(e.state&&e.state.tab||'plan',false)});
+onWin('popstate',e=>{if(window.__rpSkipPop){window.__rpSkipPop=0;return}if(CHOOSE&&$('modal').hidden){chooseEnd(false);return}if(SEARCHOPEN&&$('modal').hidden){doCloseSearch();return}if(!$('modal').hidden){if(!S.bike){history.pushState({modal:1},'');return}closeModal();return}if(!$('layers').hidden){$('layers').hidden=true;return}show(e.state&&e.state.tab||'plan',false)});
 
 /* ---------- actions ---------- */
 async function onAct(e){const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,d=b.dataset;if(b.tagName==='A')e.preventDefault();
@@ -965,6 +985,10 @@ async function onAct(e){const b=e.target.closest('[data-act]');if(!b)return;cons
  case'up':{const i=+d.i;[T.stops[i-1],T.stops[i]]=[T.stops[i],T.stops[i-1]];saveTrip();renderStops();autoPlan();break}
  case'rev':T.stops.reverse();saveTrip();renderStops();autoPlan();break;
  case'places':placesModal();break;
+ case'closesearch':closeSearch();break;
+ case'choose':chooseStart(d.i!=null&&d.j!=null?+d.i:null);break;
+ case'chok':chooseEnd(true);if(history.state&&history.state.choose){window.__rpSkipPop=1;history.back()}break;
+ case'chcancel':if(history.state&&history.state.choose)history.back();else chooseEnd(false);break;
  case'plname':placeNameModal(+d.lat,+d.lng,'');break;
  case'plsave':{const nm=$('plName')&&$('plName').value;if(!String(nm||'').trim()){toast('Type a name first');break}addPlace(nm,+d.lat,+d.lng);closeModal();break}
  case'pldel':PLACES.splice(+d.k,1);savePlaces();placesModal();break;
@@ -1095,7 +1119,7 @@ onWin('unhandledrejection',e=>{const r=e&&e.reason;if(r&&!/abort|Failed to fetch
 function diag(){return `\n\n---\nApp: web build ${APP_BUILD}, Android app ${window.NATIVE_VC||'browser'}\nBike: ${S.bike?bikeLabel():'none'}\nLanguage: ${S.lang}\nDevice: ${navigator.userAgent.slice(0,140)}${ERRS.length?'\nRecent errors:\n'+ERRS.map(x=>`- ${x.t} b${x.b}: ${x.m}`).join('\n'):''}`}
 function issueUrl(kind,body){const title=kind==='bug'?'[Problem] ':'[Idea] ';return`${REPO}/issues/new?title=${encodeURIComponent(title)}&labels=${kind==='bug'?'bug':'enhancement'}&body=${encodeURIComponent((body||'')+diag())}`}
 function feedbackModal(kind){openModal(`<div class="mh"><h2>${kind==='bug'?'Report a problem':'Request a feature'}</h2><button class="ib" data-act="close">${IC.x}</button></div><div class="mb"><p class="mut" style="font-size:13.5px">${kind==='bug'?'Tell us what went wrong and what you expected.':'What would make your rides better?'} App and bike details are added automatically${kind==='bug'&&ERRS.length?', with recent error messages':''}.</p><textarea id="fbText" rows="6" style="margin-top:10px" placeholder="${kind==='bug'?'e.g. The map went blank after I tapped Start ride':'e.g. Show petrol prices at fuel stops'}"></textarea><div style="display:grid;gap:8px;margin-top:12px"><button class="btn p w" data-act="fbgh" data-k="${kind}">Send on GitHub</button><button class="btn w" data-act="fbshare" data-k="${kind}">Send by WhatsApp or email</button></div><p class="mut" style="font-size:12px;margin-top:10px">GitHub needs a free account and posts publicly, so don't include phone numbers or addresses.</p></div>`)}
-const CHANGES={7:['My places: save your apartment, office or any spot the map doesn\'t know, with your own name for it. Long-press the map or save where you are now','Search now uses two free map engines, so more places turn up','Paste coordinates or a full Google Maps link as a stop'],6:['Learns your bike: type your dashboard battery or fuel twice on a ride and every estimate adjusts to how your bike really performs','Headwinds and tailwinds along the route now change battery and fuel estimates'],5:['Battery range now changes with your speed, calibrated from each manufacturer\'s figures','Live alerts when fast riding drains the battery or risks the next charger','Riding modes now apply their speed limits to the plan','Raptee T30: 20–80% in about 30 min on CCS2 fast chargers','Sunset warning for rides that end after dark','Tap the battery figure while riding to type your dashboard value'],4:['Languages: Hindi, Tamil, Kannada and Telugu, including spoken directions','Speed limits on the speedometer, with alerts','Speed camera and railway crossing warnings','Break reminders and crash detection (turn on in Settings)','Offline maps for your planned route','Group rides: see friends live on the map','Share routes as links and import GPX files','Toll-road distance, avoid ferries, charging timer and service reminders','Send feedback and feature requests from Settings']};
+const CHANGES={8:['Close search with the ✕ or your phone\'s Back button to return to the map','Choose on map: move the map under a pin to set your start, stop or destination, like Google Maps'],7:['My places: save your apartment, office or any spot the map doesn\'t know, with your own name for it. Long-press the map or save where you are now','Search now uses two free map engines, so more places turn up','Paste coordinates or a full Google Maps link as a stop'],6:['Learns your bike: type your dashboard battery or fuel twice on a ride and every estimate adjusts to how your bike really performs','Headwinds and tailwinds along the route now change battery and fuel estimates'],5:['Battery range now changes with your speed, calibrated from each manufacturer\'s figures','Live alerts when fast riding drains the battery or risks the next charger','Riding modes now apply their speed limits to the plan','Raptee T30: 20–80% in about 30 min on CCS2 fast chargers','Sunset warning for rides that end after dark','Tap the battery figure while riding to type your dashboard value'],4:['Languages: Hindi, Tamil, Kannada and Telugu, including spoken directions','Speed limits on the speedometer, with alerts','Speed camera and railway crossing warnings','Break reminders and crash detection (turn on in Settings)','Offline maps for your planned route','Group rides: see friends live on the map','Share routes as links and import GPX files','Toll-road distance, avoid ferries, charging timer and service reminders','Send feedback and feature requests from Settings']};
 function whatsNew(){const seen=LS.get('rp.seen',0);LS.set('rp.seen',APP_BUILD);if(!seen||seen>=APP_BUILD||!CHANGES[APP_BUILD]||!S.bike)return;
  openModal(`<div class="mh"><h2>What's new</h2><button class="ib" data-act="close">${IC.x}</button></div><div class="mb"><ul style="margin:0;padding-left:20px;display:grid;gap:8px">${CHANGES[APP_BUILD].map(c=>`<li>${esc(c)}</li>`).join('')}</ul><button class="btn p w" style="margin-top:16px" data-act="close">Let's ride</button></div>`)}
 

@@ -1,6 +1,6 @@
 {
-  "build": 7,
-  "notes": "My places: save your apartment or any spot the map does not know. Better search with two free map engines.",
+  "build": 8,
+  "notes": "Close search with \u2715 or Back, and choose any spot on the map with a pin, like Google Maps.",
   "apk": {
     "versionCode": 4,
     "url": "https://spnk89z-cyber.github.io/ride-planner/downloads/RidePlanner.apk",

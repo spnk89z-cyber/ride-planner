@@ -73,7 +73,23 @@ main_create = Method(MAIN, 'onCreate', 'V', [BUNDLE], PUB, 5, [
     ('const', 'v2', 0xFF0B3D91),
     ('invoke-virtual', ['v3', 'v2'], m(WIN, 'setStatusBarColor', 'V', 'I')),
     ('const-string', 'v3', s('file:///android_asset/index.html')),
+    ('invoke-virtual', ['p0'], m(ACT, 'getIntent', INTENT)),
+    ('move-result-object', 'v4'),
+    ('if-eqz', 'v4', 'load'),
+    ('invoke-virtual', ['v4'], m(INTENT, 'getData', URI)),
+    ('move-result-object', 'v4'),
+    ('if-eqz', 'v4', 'load'),
+    ('invoke-virtual', ['v4'], m(URI, 'getLastPathSegment', STR)),
+    ('move-result-object', 'v4'),
+    ('if-eqz', 'v4', 'load'),
+    ('const-string', 'v2', s('#sc=')),
+    ('invoke-virtual', ['v3', 'v2'], m(STR, 'concat', STR, STR)),
+    ('move-result-object', 'v3'),
+    ('invoke-virtual', ['v3', 'v4'], m(STR, 'concat', STR, STR)),
+    ('move-result-object', 'v3'),
+    ('label', 'load'),
     ('invoke-virtual', ['v0', 'v3'], m(WV, 'loadUrl', 'V', STR)),
+    ('invoke-virtual', ['p0'], m(MAIN, 'shortcuts', 'V')),
     ('const/4', 'v2', 2),
     ('new-array', 'v3', 'v2', t('[' + STR)),
     ('const/4', 'v2', 0),
@@ -95,6 +111,87 @@ main_back = Method(MAIN, 'onBackPressed', 'V', [], PUB, 2, [
     ('label', 'super'),
     ('invoke-super', ['p0'], m(ACT, 'onBackPressed', 'V')),
     ('return-void',)])
+
+SM, SIB, ICON, AL = 'Landroid/content/pm/ShortcutManager;', 'Landroid/content/pm/ShortcutInfo$Builder;', 'Landroid/graphics/drawable/Icon;', 'Ljava/util/ArrayList;'
+SI, CS = 'Landroid/content/pm/ShortcutInfo;', 'Ljava/lang/CharSequence;'
+SHORTCUTS = [('home', 'Ride home', 'Ride home'), ('charger', 'Nearest charger', 'Nearest charger or fuel'), ('choose', 'Choose on map', 'Choose a spot on the map'), ('voice', 'Voice search', 'Say where to ride')]
+
+
+def one_shortcut(sid, short, long_):
+    return [
+        ('const-string', 'v2', s('rideplanner://sc/' + sid)),
+        ('invoke-static', ['v2'], m(URI, 'parse', URI, STR)),
+        ('move-result-object', 'v2'),
+        ('new-instance', 'v3', t(INTENT)),
+        ('const-string', 'v4', s('android.intent.action.VIEW')),
+        ('invoke-direct', ['v3', 'v4', 'v2'], m(INTENT, '<init>', 'V', STR, URI)),
+        ('const-string', 'v2', s('com.t30.rideplanner')),
+        ('const-string', 'v4', s('com.t30.rideplanner.MainActivity')),
+        ('invoke-virtual', ['v3', 'v2', 'v4'], m(INTENT, 'setClassName', INTENT, STR, STR)),
+        ('const', 'v2', 0x10008000),
+        ('invoke-virtual', ['v3', 'v2'], m(INTENT, 'addFlags', INTENT, 'I')),
+        ('new-instance', 'v4', t(SIB)),
+        ('const-string', 'v2', s(sid)),
+        ('invoke-direct', ['v4', 'p0', 'v2'], m(SIB, '<init>', 'V', CTX, STR)),
+        ('const-string', 'v2', s(short)),
+        ('invoke-virtual', ['v4', 'v2'], m(SIB, 'setShortLabel', SIB, CS)),
+        ('const-string', 'v2', s(long_)),
+        ('invoke-virtual', ['v4', 'v2'], m(SIB, 'setLongLabel', SIB, CS)),
+        ('const', 'v2', 0x7f010000),
+        ('invoke-static', ['p0', 'v2'], m(ICON, 'createWithResource', ICON, CTX, 'I')),
+        ('move-result-object', 'v2'),
+        ('invoke-virtual', ['v4', 'v2'], m(SIB, 'setIcon', SIB, ICON)),
+        ('invoke-virtual', ['v4', 'v3'], m(SIB, 'setIntent', SIB, INTENT)),
+        ('invoke-virtual', ['v4'], m(SIB, 'build', SI)),
+        ('move-result-object', 'v2'),
+        ('invoke-virtual', ['v1', 'v2'], m(AL, 'add', 'Z', OBJ)),
+    ]
+
+
+main_shortcuts = Method(MAIN, 'shortcuts', 'V', [], PUB, 5, [
+    ('label', 'ts'),
+    ('const-string', 'v0', s('shortcut')),
+    ('invoke-virtual', ['p0', 'v0'], m(ACT, 'getSystemService', OBJ, STR)),
+    ('move-result-object', 'v0'),
+    ('if-eqz', 'v0', 'te'),
+    ('check-cast', 'v0', t(SM)),
+    ('new-instance', 'v1', t(AL)),
+    ('invoke-direct', ['v1'], m(AL, '<init>', 'V')),
+    ] + sum([one_shortcut(*x) for x in SHORTCUTS], []) + [
+    ('invoke-virtual', ['v0', 'v1'], m(SM, 'setDynamicShortcuts', 'Z', 'Ljava/util/List;')),
+    ('label', 'te'),
+    ('return-void',),
+    ('label', 'h'),
+    ('move-exception', 'v0'),
+    ('return-void',)], tries=('ts', 'te', 'h'))
+
+main_result = Method(MAIN, 'onActivityResult', 'V', ['I', 'I', INTENT], PUB, 3, [
+    ('label', 'ts'),
+    ('if-eqz', 'p3', 'te'),
+    ('const-string', 'v0', s('android.speech.extra.RESULTS')),
+    ('invoke-virtual', ['p3', 'v0'], m(INTENT, 'getStringArrayListExtra', AL, STR)),
+    ('move-result-object', 'v0'),
+    ('if-eqz', 'v0', 'te'),
+    ('const/4', 'v1', 0),
+    ('invoke-virtual', ['v0', 'v1'], m(AL, 'get', OBJ, 'I')),
+    ('move-result-object', 'v0'),
+    ('check-cast', 'v0', t(STR)),
+    ('invoke-static', ['v0'], m('Lorg/json/JSONObject;', 'quote', STR, STR)),
+    ('move-result-object', 'v0'),
+    ('const-string', 'v1', s('window.rpVoice&&rpVoice(')),
+    ('invoke-virtual', ['v1', 'v0'], m(STR, 'concat', STR, STR)),
+    ('move-result-object', 'v1'),
+    ('const-string', 'v0', s(')')),
+    ('invoke-virtual', ['v1', 'v0'], m(STR, 'concat', STR, STR)),
+    ('move-result-object', 'v1'),
+    ('iget-object', 'v0', 'p0', F_WEB),
+    ('const/4', 'v2', 0),
+    ('invoke-virtual', ['v0', 'v1', 'v2'], m(WV, 'evaluateJavascript', 'V', STR, 'Landroid/webkit/ValueCallback;')),
+    ('label', 'te'),
+    ('return-void',),
+    ('label', 'h'),
+    ('move-exception', 'v0'),
+    ('return-void',)], tries=('ts', 'te', 'h'))
 
 chrome_init = Method(CHROME, '<init>', 'V', [], PUB | CONS, 0, [
     ('invoke-direct', ['p0'], m(WCC, '<init>', 'V')),
@@ -212,6 +309,28 @@ bridge_update = Method(BRIDGE, 'update', 'V', [STR], PUB, 6, [
     ('move-exception', 'v0'),
     ('return-void',)], annotate=True, tries=('ts', 'te', 'h'))
 
+bridge_voice = Method(BRIDGE, 'voice', 'V', [STR], PUB, 4, [
+    ('label', 'ts'),
+    ('new-instance', 'v0', t(INTENT)),
+    ('const-string', 'v1', s('android.speech.action.RECOGNIZE_SPEECH')),
+    ('invoke-direct', ['v0', 'v1'], m(INTENT, '<init>', 'V', STR)),
+    ('const-string', 'v1', s('android.speech.extra.LANGUAGE_MODEL')),
+    ('const-string', 'v2', s('free_form')),
+    ('invoke-virtual', ['v0', 'v1', 'v2'], m(INTENT, 'putExtra', INTENT, STR, STR)),
+    ('const-string', 'v1', s('android.speech.extra.LANGUAGE')),
+    ('invoke-virtual', ['v0', 'v1', 'p1'], m(INTENT, 'putExtra', INTENT, STR, STR)),
+    ('const-string', 'v1', s('android.speech.extra.PROMPT')),
+    ('const-string', 'v2', s('Where do you want to ride?')),
+    ('invoke-virtual', ['v0', 'v1', 'v2'], m(INTENT, 'putExtra', INTENT, STR, STR)),
+    ('iget-object', 'v1', 'p0', F_ACT),
+    ('const/4', 'v2', 7),
+    ('invoke-virtual', ['v1', 'v0', 'v2'], m(ACT, 'startActivityForResult', 'V', INTENT, 'I')),
+    ('label', 'te'),
+    ('return-void',),
+    ('label', 'h'),
+    ('move-exception', 'v0'),
+    ('return-void',)], annotate=True, tries=('ts', 'te', 'h'))
+
 recv_init = Method(RECV, '<init>', 'V', [], PUB | CONS, 0, [
     ('invoke-direct', ['p0'], m(BR, '<init>', 'V')),
     ('return-void',)])
@@ -244,9 +363,9 @@ recv_on = Method(RECV, 'onReceive', 'V', [CTX, INTENT], PUB, 5, [
     ('return-void',)], tries=('ts', 'te', 'h'))
 
 classes = [
-    ClassDef(MAIN, ACT, [('web', WV, 0x1)], [main_init, main_create, main_back]),
+    ClassDef(MAIN, ACT, [('web', WV, 0x1)], [main_init, main_create, main_back, main_shortcuts, main_result]),
     ClassDef(CHROME, WCC, [], [chrome_init, chrome_geo]),
-    ClassDef(BRIDGE, OBJ, [('act', ACT, 0x1), ('tts', TTS, 0x1)], [bridge_init, bridge_speak, bridge_share, bridge_open, bridge_lang, bridge_update], annotation_type=JSI),
+    ClassDef(BRIDGE, OBJ, [('act', ACT, 0x1), ('tts', TTS, 0x1)], [bridge_init, bridge_speak, bridge_share, bridge_open, bridge_lang, bridge_update, bridge_voice], annotation_type=JSI),
     ClassDef(RECV, BR, [], [recv_init, recv_on]),
 ]
 

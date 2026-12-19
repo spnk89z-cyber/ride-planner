@@ -1,12 +1,13 @@
 {
-  "build": 8,
-  "notes": "Close search with \u2715 or Back, and choose any spot on the map with a pin, like Google Maps.",
+  "build": 9,
+  "notes": "Voice search, charger reviews and photos from riders.",
   "apk": {
-    "versionCode": 4,
+    "versionCode": 5,
     "url": "https://spnk89z-cyber.github.io/ride-planner/downloads/RidePlanner.apk",
-    "notes": "Spoken directions in your language, and future updates install from inside the app."
+    "notes": "Adds voice search and home screen shortcuts (long-press the app icon)."
   },
   "aiProxy": "",
   "announcement": "",
-  "community": "community.json"
+  "community": "community.json",
+  "reviews": "reviews.json"
 }

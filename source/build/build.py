@@ -5,7 +5,7 @@ import app_dex
 from resgen import Elem, axml, arsc_multi, config
 
 HERE = os.path.dirname(os.path.abspath(__file__)); OUT = os.path.join(HERE, 'out'); os.makedirs(OUT, exist_ok=True)
-PKG, VC, VN = 'com.t30.rideplanner', 4, '4.0'
+PKG, VC, VN = 'com.t30.rideplanner', 5, '5.0'
 ICONS = '/home/claude/rp/icons'
 A = 'android'
 

@@ -1,6 +1,6 @@
 {
-  "build": 5,
-  "notes": "Range now changes with your speed, plus speed-drain alerts and faster Raptee charging estimates.",
+  "build": 6,
+  "notes": "Learns your bike from dashboard readings, and plans now allow for headwinds and tailwinds.",
   "apk": {
     "versionCode": 4,
     "url": "https://spnk89z-cyber.github.io/ride-planner/downloads/RidePlanner.apk",

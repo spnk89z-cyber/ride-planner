@@ -1,6 +1,6 @@
 {
-  "build": 12,
-  "notes": "Follows the alternative route you take, keeps your position on the road, fewer false reroutes.",
+  "build": 13,
+  "notes": "Your position marker always shows during a ride.",
   "apk": {
     "versionCode": 5,
     "url": "https://spnk89z-cyber.github.io/ride-planner/downloads/RidePlanner.apk",

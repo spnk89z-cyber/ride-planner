@@ -1,6 +1,6 @@
 {
-  "build": 15,
-  "notes": "Traffic signals on your route, with signal waits in arrival times.",
+  "build": 16,
+  "notes": "Live traffic colours (needs the app owner to add a free TomTom key).",
   "apk": {
     "versionCode": 5,
     "url": "https://spnk89z-cyber.github.io/ride-planner/downloads/RidePlanner.apk",
@@ -9,5 +9,6 @@
   "aiProxy": "",
   "announcement": "",
   "community": "community.json",
-  "reviews": "reviews.json"
+  "reviews": "reviews.json",
+  "trafficKey": ""
 }

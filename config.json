@@ -1,6 +1,6 @@
 {
-  "build": 17,
-  "notes": "Live map GPS speed and pace-aware range, safer station plans, private AI, pre-ride checklist, offline app and secure updates.",
+  "build": 18,
+  "notes": "Cleaner route screen without oversized speed/range or battery/hill charts. Live GPS speed, energy-aware range, hill/wind correction, safer routes, private AI and offline app.",
   "apk": {
     "versionCode": 5,
     "url": "https://spnk89z-cyber.github.io/ride-planner/downloads/RidePlanner.apk",
@@ -11,5 +11,5 @@
   "community": "community.json",
   "reviews": "reviews.json",
   "trafficKey": "",
-  "sha256": "bd48cd55687ba55b5af7fd2cc25665ea7c00f2307249693beddba4da991c6bc9"
+  "sha256": "2776b8103812db72ed4c48ce8e8ce6280473d25af75797d6cf7e7eb6941fe208"
 }

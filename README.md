@@ -6,6 +6,10 @@ A no-subscription motorcycle and scooter ride planner, supporting electric and p
 - **Android APK:** https://spnk89z-cyber.github.io/ride-planner/download/
 - **Privacy:** https://spnk89z-cyber.github.io/ride-planner/privacy.html
 
+## Build 18
+
+- Removed the oversized speed/range table and battery/elevation graph from route results. Arrival energy remains in the summary; speed, elevation, wind and learned consumption still affect range. Range learning status and reset are available in Settings.
+
 ## Build 17
 
 - Route confidence: distinguishes offline distance estimates, previously saved routes, unverified connectors and missing stations; warns when arrival and energy estimates are conditional.

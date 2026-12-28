@@ -1,6 +1,6 @@
 // Browser PWA only. Never cache private API responses, OTA manifests or APK downloads.
 const CACHE_PREFIX = 'ride-planner-shell-';
-const CACHE = CACHE_PREFIX+'v17';
+const CACHE = CACHE_PREFIX+'v18';
 const SHELL = ['./','./index.html','./manifest.webmanifest','./icon-512.png','./privacy.html'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL)));

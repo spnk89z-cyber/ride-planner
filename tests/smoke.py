@@ -9,11 +9,11 @@ def browser_test():
     # Test-only access to the app's lexical core without adding production globals.
     hook = """window.__test={
         startRide,onFix,stopRide,renderSpeedometer,speedReading,speedEnergy,validPoint,cleanStops,cleanCommunity,cleanReviews,compat,simulate,liveBatteryAt,estBat,parseGpx,gmLink,verifyUpdate,localAnswer,localBrief,aiCall,pick,planRide,grpCode,
-        setup({route,stations,bike,settings,loaded=true}){R=route;STN=stations||[];COMM=[];mine=[];S.bike=BIKES.find(x=>x.md===bike)||BIKES[0];Object.assign(S,settings||{});STN.forEach(c=>{c.off=c.off||0});ELE=null;WX=[];SIG=[];HAZ=[];stLoaded=loaded;PLAN=simulate();renderPlan();return{trust:PLAN.trust,missing:PLAN.missing,conditional:PLAN.conditional,final:PLAN.final,charges:PLAN.charges.map(c=>({km:c.km,ch:c.ch?.id||null,arrive:c.arrive,leave:c.leave}))};},
+        setup({route,stations,bike,settings,elevation=null,loaded=true}){R=route;STN=stations||[];COMM=[];mine=[];S.bike=BIKES.find(x=>x.md===bike)||BIKES[0];Object.assign(S,settings||{});STN.forEach(c=>{c.off=c.off||0});ELE=elevation;WX=[];SIG=[];HAZ=[];stLoaded=loaded;PLAN=simulate();renderPlan();return{trust:PLAN.trust,missing:PLAN.missing,conditional:PLAN.conditional,final:PLAN.final,charges:PLAN.charges.map(c=>({km:c.km,ch:c.ch?.id||null,arrive:c.arrive,leave:c.leave}))};},
         live(x,adj=0){RIDE={along:x,adj};const result=estBat();RIDE=null;return result},
         setNote(id,state){notes[id]={s:state,t:Date.now()}},
         route(){return R},getPlan(){return PLAN},
-        getCloud(){return S.cloudAI},freeRide(){R=null;PLAN=null;S.start=80;S.limits=false;S.voice=false;S.group='';startRide()},rideState(){return {energy:RIDE.energyPct,dist:RIDE.dist,speed:RIDE.spd}},stale(){RIDE.speedAt=Date.now()-20000;renderSpeedometer()}
+        seedLearning(){LEARN[bikeLabel()]={f:1.1,n:2};renderLearnStatus()},learned(){return learnRec()},getCloud(){return S.cloudAI},freeRide(){R=null;PLAN=null;S.start=80;S.limits=false;S.voice=false;S.group='';startRide()},rideState(){return {energy:RIDE.energyPct,dist:RIDE.dist,speed:RIDE.spd}},stale(){RIDE.speedAt=Date.now()-20000;renderSpeedometer()}
     };"""
     document = source.replace('window.__rpBooted=true;',hook+'\nwindow.__rpBooted=true;')
     class Handler(http.server.SimpleHTTPRequestHandler):
@@ -78,6 +78,21 @@ def browser_test():
             data['route']['offline']=True
             result=page.evaluate("d=>__test.setup(d)",data)
             assert result['conditional']
+            # Clean route view: no oversized panels, but hills and speed still change estimates.
+            short=dict(route=dict(D=8,dur=15,coords=[[12,80],[12.05,80.05]],cum=[0,8],legs=[dict(km=8,min=15)],steps=[],pts=[dict(name='Start',lat=12,lng=80),dict(name='End',lat=12.05,lng=80.05)],offline=False,summary='Short route'),
+                       stations=[],settings=dict(start=55,reserve=15,target=80,range=128,cruise=49,mode='Comfort',rest=0,unknown=False,learn=False,load='solo'))
+            flat=page.evaluate("d=>__test.setup(d)",short)
+            expect(page.locator('#pEnd')).to_contain_text('%')
+            assert page.locator('#spdCard,#chartH,#chart,#eleInfo').count()==0
+            assert page.get_by_text('Speed and range',exact=True).count()==0
+            assert page.get_by_text('Battery and hills',exact=True).count()==0
+            short['elevation']=dict(km=[0,8],h=[0,400])
+            uphill=page.evaluate("d=>__test.setup(d)",short)
+            assert uphill['final']<flat['final'],(uphill,flat)
+            short['elevation']=None
+            short['settings']['cruise']=65
+            faster=page.evaluate("d=>__test.setup(d)",short)
+            assert faster['final']<flat['final'],(faster,flat)
             # Actual OTA hash + wrong build/hash rejection
             cfg=json.loads((ROOT/'config.json').read_text()); assert cfg['sha256']==hashlib.sha256((ROOT/'app.html').read_bytes()).hexdigest()
             assert page.evaluate("async ([html,c])=>__test.verifyUpdate(html,c)",[source,cfg])
@@ -96,6 +111,11 @@ def browser_test():
             expect(page.locator('#speedo')).not_to_be_visible()
             page.locator('[data-tab=settings]').click();expect(page.locator('#setForm')).to_be_visible();expect(page.locator('#set_cloudAI')).not_to_be_checked()
             expect(page.locator('#set_geminiKey')).to_have_attribute('type','password')
+            page.evaluate("()=>__test.seedLearning()")
+            expect(page.locator('#learnStatus')).to_contain_text('Calibrated')
+            page.get_by_role('button',name='Reset range learning').click()
+            assert page.evaluate("()=>__test.learned()") is None
+            expect(page.locator('#learnStatus')).to_contain_text('dashboard')
             assert not errors, errors
             browser.close()
     finally:server.shutdown();server.server_close()

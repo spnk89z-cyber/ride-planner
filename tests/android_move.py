@@ -69,6 +69,8 @@ def main():
     adb('install', '-g', old); adb('install', '-g', sys.argv[2])
     packages = adb('shell', 'pm', 'list', 'packages')
     assert f'package:{OLD}\n' in packages and f'package:{NEW}\n' in packages, 'Both apps must be installed together'
+    # Offline, so the live web update cannot replace the build under test halfway through.
+    adb('shell', 'svc', 'wifi', 'disable'); adb('shell', 'svc', 'data', 'disable')
     adb('logcat', '-c')
 
     print('1. Old app shares its rides; the new app offers to restore them')

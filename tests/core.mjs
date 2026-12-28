@@ -11,10 +11,12 @@ const sections=[
  ['function compat(c)','const stSearch='],
  ['function simulate()','function replan()'],
  ['function liveBatteryAt(x)','function passedStops()'],
- ['async function verifyUpdate(html,cfg)','async function checkUpdates(manual)'],
+ ['function sha256Fallback(bytes)','function updateCanApply()'],
  ['function grpCode()','function joinGroup(code)'],
  ['function speedReading(','function startRide()'],
- ['function browserAI(messages','async function aiCall(messages'] // asynchronous declaration fixed below
+ ['function browserAI(messages','async function aiCall(messages'],
+ ['const WX_INTERVAL=','async function loadAmenities'],
+ ['const WCODE=','function amenNear'] // asynchronous declaration fixed below
 ];
 sections[0][1]='/* ---------- bike catalog'; // includes city declaration; harmless in VM
 sections[7][0]='async function browserAI(messages';
@@ -49,7 +51,22 @@ const first=base.PLAN.charges[0];base.RIDE={adj:0,along:first.km-0.01};const bef
 base.STN=[];call('PLAN=simulate()');assert(base.PLAN.missing>0&&base.PLAN.conditional&&base.PLAN.trust==='bad');
 base.S.start=12;call('PLAN=simulate()');assert.equal(base.PLAN.trust,'bad');
 base.html=html;base.cfg=cfg;
-assert(await call('verifyUpdate(html,cfg)'));assert.equal(await call('verifyUpdate(html+"x",cfg)'),false);assert.equal(await call('verifyUpdate(html,{...cfg,build:99})'),false);
+assert(await call('verifyUpdate(html,cfg)'));
+assert.equal(call("sha256Fallback(new TextEncoder().encode('abc'))"),'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
+assert.equal(call("sha256Fallback(new TextEncoder().encode(''))"),'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855');
+base.crypto={};assert(await call('verifyUpdate(html,cfg)'));base.crypto=webcrypto;
+assert.equal(call("weatherSamples(8,pointAt).length"),3);
+assert.equal(call("weatherSamples(1500,pointAt).length"),24);
+assert.equal(call("weatherEta(60,0,0,60,[{km:30,min:20}],0)"),80*60e3);
+assert.equal(call("weatherEta(60,40,0,60,[{km:30,min:20}],0)"),20*60e3);
+assert.equal(call("wxFor({h:{time:[3600],temperature_2m:[null],precipitation_probability:[80],weather_code:[61]}},3600000).t"),null);
+assert.equal(call("wxFor({h:{time:[3600],precipitation_probability:[80]}},7200000)"),null);
+assert.equal(call("wxHazard({pp:80,c:61}).kind"),'rain');
+assert.equal(call("wxHazard({pp:20,c:95}).kind"),'storm');
+assert.equal(call("wxHazard({g:55,c:1}).kind"),'wind');
+assert.equal(call("wxHazard({vis:400,c:1}).kind"),'visibility');
+assert.equal(call("wxHazard({pp:null,c:null,t:null,w:null,g:null,vis:null})"),null);
+assert.equal(await call('verifyUpdate(html+"x",cfg)'),false);assert.equal(await call('verifyUpdate(html,{...cfg,build:99})'),false);
 assert.equal(await call('browserAI([], "", {})'),null);
 assert.equal(call("speedReading({lat:12,lng:80,acc:5,t:10000},null,15,10000).speed"),54);
 assert.equal(call("speedReading({lat:12,lng:80,acc:80,t:10000},null,15,10000).speed"),null);

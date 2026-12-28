@@ -1,6 +1,6 @@
 {
-  "build": 18,
-  "notes": "Cleaner route screen without oversized speed/range or battery/hill charts. Live GPS speed, energy-aware range, hill/wind correction, safer routes, private AI and offline app.",
+  "build": 19,
+  "notes": "Route-wide ETA-based weather, compact approaching weather alerts, and reliable automatic web updates when the app is idle.",
   "apk": {
     "versionCode": 5,
     "url": "https://spnk89z-cyber.github.io/ride-planner/downloads/RidePlanner.apk",
@@ -11,5 +11,5 @@
   "community": "community.json",
   "reviews": "reviews.json",
   "trafficKey": "",
-  "sha256": "2776b8103812db72ed4c48ce8e8ce6280473d25af75797d6cf7e7eb6941fe208"
+  "sha256": "e6a8f8c9fabf73d22ad64faee1f72f093785dedbcee503ef3a78c560052f4716"
 }

@@ -18,8 +18,9 @@ import android.widget.*;
 import java.util.*;
 
 /**
- * Explicit, foreground-only BLE diagnostic. No writes, bond management, firmware,
- * background scanning, cloud traffic or vehicle control commands.
+ * Explicit, foreground-only BLE diagnostic. No characteristic writes, bond management, firmware,
+ * background scanning, cloud traffic or vehicle control commands. Only the exact Raptee
+ * notification CCCD can be configured, after explicit parked-user approval.
  */
 public final class BleDiagnosticActivity extends Activity {
     private static final int PERMISSIONS = 41, MAX_DEVICES = 50, MAX_ATTRIBUTES = 250;
@@ -30,7 +31,14 @@ public final class BleDiagnosticActivity extends Activity {
     private final ArrayList<String> inventory = new ArrayList<>();
     private LinearLayout root, deviceArea, devices, details, samplePanel, sampleRows, sampleReads;
     private TextView sampleState;
-    private Button sampleButton;
+    private Button sampleButton,listenButton;
+    private TextView listenStatus;
+    private BluetoothGattCharacteristic listenTarget;
+    private BluetoothGattDescriptor listenDescriptor;
+    private int listenState; // 0 idle, 1 enabling, 2 listening, 3 disabling
+    private BleFormat.SampleStat notificationStats=new BleFormat.SampleStat();
+    private final Runnable listenTimeout=()->{disconnect();message("Notification setup or cleanup timed out. Reconnect to retry.");};
+    private final Runnable listenDeadline=()->stopListening("45-second listening window finished.");
     private TextView status;
     private Button scanButton, disconnectButton, reportButton;
     private BluetoothAdapter adapter;
@@ -62,7 +70,7 @@ public final class BleDiagnosticActivity extends Activity {
         scroll.addView(root); setContentView(scroll);
         title(root,"Connected vehicle");
         label(root,"Bluetooth diagnostics · parked only",MUT,15);
-        label(root,"Park before connecting. Only connect to your own bike dashboard. No vehicle commands, pairing requests, keyfob access or firmware operations.",MUT,14);
+        label(root,"Park before connecting. Only connect to your own bike dashboard. No vehicle commands, pairing requests, keyfob access or firmware operations. Optional listening configures only the standard notification setting.",MUT,14);
         status=label(root,"Ready to scan",INK,15);
         scanButton=button(root,"Scan nearby devices",()->{if(scanCallback!=null){stopScan();message("Scan stopped.");}else beginScan();});
         disconnectButton=button(root,"Disconnect",()->{disconnect();message("Disconnected.");});
@@ -75,6 +83,9 @@ public final class BleDiagnosticActivity extends Activity {
         sampleState=label(samplePanel,"Not connected",MUT,14);
         sampleButton=button(samplePanel,"Start 45-second sample",()->{if(sampling)stopSampling("Sampling stopped.");else startSampling();});
         sampleRows=column(samplePanel);
+        listenStatus=label(samplePanel,"Notification listener not available.",MUT,14);
+        listenButton=button(samplePanel,"Listen for data · 45 seconds",()->{if(listenState!=0)stopListening("Stopped.");else confirmListen();});
+        listenButton.setEnabled(false);
         label(samplePanel,"To inspect an individual value, use Read below. The result opens on screen; the service report never includes raw bytes.",MUT,13);
         sampleReads=column(samplePanel);
         samplePanel.setVisibility(android.view.View.GONE);
@@ -209,6 +220,13 @@ public final class BleDiagnosticActivity extends Activity {
         @Override public void onCharacteristicRead(BluetoothGatt g,BluetoothGattCharacteristic c,byte[] value,int code){
             byte[] copy=value==null?null:value.clone();ui.post(()->readResult(g,c,copy,code));
         }
+        @Override public void onDescriptorWrite(BluetoothGatt g,BluetoothGattDescriptor d,int code){ui.post(()->descriptorResult(g,d,code));}
+        @Override public void onCharacteristicChanged(BluetoothGatt g,BluetoothGattCharacteristic c){
+            byte[] value=c.getValue();byte[] copy=value==null?null:value.clone();ui.post(()->notification(g,c,copy));
+        }
+        @Override public void onCharacteristicChanged(BluetoothGatt g,BluetoothGattCharacteristic c,byte[] value){
+            byte[] copy=value==null?null:value.clone();ui.post(()->notification(g,c,copy));
+        }
     };
     private void renderServices(BluetoothGatt g){
         inventory.clear();details.removeAllViews();sampleTargets.clear();int count=0;
@@ -238,17 +256,27 @@ public final class BleDiagnosticActivity extends Activity {
             sampleState.setText("Readable attributes found, but vehicle telemetry is not verified. Sample while parked.");
             sampleReads.removeAllViews();
             sampleTargets.sort((a,b)->b.getUuid().toString().compareTo(a.getUuid().toString()));
+            listenTarget=null;listenDescriptor=null;
             for(BluetoothGattCharacteristic c:sampleTargets){
                 String id=c.getUuid().toString();
+                if(BleFormat.RAPTEE_NOTIFY.equals(id)){
+                    BluetoothGattDescriptor d=c.getDescriptor(UUID.fromString(BleFormat.CCCD));
+                    if(d!=null&&BleFormat.rapteeNotify(c.getService().getUuid().toString(),id,c.getProperties(),d.getUuid().toString())){
+                        listenTarget=c;listenDescriptor=d;
+                    }
+                }
                 button(sampleReads,"Read · "+id.substring(id.length()-6),()->read(c));
             }
+            listenButton.setEnabled(listenTarget!=null);
+            listenStatus.setText(listenTarget==null?"Standard notification setting unavailable.":"Optional listener ready; no verified vehicle values yet.");
             renderSampleRows();
         }
     }
     private void clearSamples(){
         stopSampling("Not connected");
         sampleTargets.clear();sampleBlocked.clear();for(BleFormat.SampleStat stats:sampleStats.values())stats.clearRaw();
-        sampleStats.clear();if(sampleRows!=null)sampleRows.removeAllViews();
+        sampleStats.clear();notificationStats.clearRaw();notificationStats=new BleFormat.SampleStat();listenTarget=null;listenDescriptor=null;
+        if(sampleRows!=null)sampleRows.removeAllViews();
         if(sampleReads!=null)sampleReads.removeAllViews();
         if(samplePanel!=null)samplePanel.setVisibility(android.view.View.GONE);
     }
@@ -260,7 +288,7 @@ public final class BleDiagnosticActivity extends Activity {
         }
     }
     private void startSampling(){
-        if(!visible||gatt==null||sampleTargets.isEmpty()||pending!=null){message("Reconnect to your bike or wait for the current read.");return;}
+        if(!visible||gatt==null||sampleTargets.isEmpty()||pending!=null||listenState!=0){message("Reconnect to your bike or wait for the current read.");return;}
         sampleBlocked.clear();sampleIndex=0;sampling=true;sampleUntil=android.os.SystemClock.elapsedRealtime()+SAMPLE_MS;
         sampleButton.setText("Stop sampling");sampleState.setText("Reading five allowlisted attributes only. No write commands.");
         ui.removeCallbacks(sampleTick);ui.removeCallbacks(sampleDeadline);ui.postDelayed(sampleDeadline,SAMPLE_MS);ui.post(sampleTick);
@@ -295,6 +323,7 @@ public final class BleDiagnosticActivity extends Activity {
     }
     private void read(BluetoothGattCharacteristic c){
         if(!visible||gatt==null){readNotice("Not connected","Connect again to read.");return;}
+        if(listenState!=0){readNotice("Listening in progress","Stop listening before reading a single value.");return;}
         if(sampling){readNotice("Sampling in progress","Stop sampling before reading a single value.");return;}
         if(pending!=null){readNotice("Read in progress","Wait for the current read to finish.");return;}
         if(!issueRead(c,false)){
@@ -356,7 +385,7 @@ public final class BleDiagnosticActivity extends Activity {
             readNotice("Empty response",c.getUuid()+"\n\nRead succeeded, but returned 0 bytes."+reason+" No vehicle reading available.");
             return;
         }
-        String text=BleFormat.hex(value);
+        String text=BleFormat.privateDisplay(c.getService().getUuid().toString(),c.getUuid().toString(),value);
         if(BleFormat.isBattery(c.getService().getUuid().toString(),c.getUuid().toString())){
             int battery=BleFormat.battery(value);
             if(battery>=0)text="Generic BLE battery level: "+battery+"%\nThis may be the dashboard or accessory battery, not your EV traction battery.\n\n"+text;
@@ -365,8 +394,72 @@ public final class BleDiagnosticActivity extends Activity {
         new AlertDialog.Builder(this).setTitle("Read-only value").setMessage(c.getUuid()+"\n\n"+text)
             .setPositiveButton("Done",null).show();
     }
+    private void confirmListen(){
+        if(!visible||gatt==null||listenTarget==null||listenDescriptor==null||sampling||pending!=null){readNotice("Listener unavailable","Connect to your parked Raptee dashboard and stop any current read or sample.");return;}
+        new AlertDialog.Builder(this).setTitle("Listen for data while parked?")
+            .setMessage("This requests notifications using the standard Bluetooth client configuration descriptor only. It does not write vehicle commands or change vehicle settings. The listener runs for 45 seconds. Cancel unexpected pairing prompts. Raw values are not exported or interpreted.")
+            .setNegativeButton("Cancel",null).setPositiveButton("Listen",(dialog,which)->startListening()).show();
+    }
+    private boolean listenerAllowed(){
+        return visible&&gatt!=null&&listenTarget!=null&&listenDescriptor!=null
+            &&listenDescriptor.getCharacteristic()==listenTarget
+            &&BleFormat.rapteeNotify(listenTarget.getService().getUuid().toString(),listenTarget.getUuid().toString(),listenTarget.getProperties(),listenDescriptor.getUuid().toString());
+    }
+    // Only the standard CCCD and only enable/disable notification constants can be written.
+    private boolean configureListener(boolean enable){
+        if(!listenerAllowed())return false;
+        try{
+            byte[] data=enable?BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE:BluetoothGattDescriptor.DISABLE_NOTIFICATION_VALUE;
+            if(enable&&!gatt.setCharacteristicNotification(listenTarget,true))return false;
+            if(Build.VERSION.SDK_INT>=33)return gatt.writeDescriptor(listenDescriptor,data)==BluetoothStatusCodes.SUCCESS;
+            return listenDescriptor.setValue(data)&&gatt.writeDescriptor(listenDescriptor);
+        }catch(RuntimeException e){return false;}
+    }
+    private void startListening(){
+        if(!listenerAllowed()||sampling||pending!=null||listenState!=0)return;
+        notificationStats.clearRaw();notificationStats=new BleFormat.SampleStat();
+        listenState=1;listenButton.setText("Stop listening");sampleButton.setEnabled(false);
+        listenStatus.setText("Requesting standard notifications…");
+        if(!configureListener(true)){notificationStats.failed(-2);disconnect();message("Notification request unavailable. No vehicle commands sent.");return;}
+        ui.postDelayed(listenTimeout,READ_MS);
+    }
+    private void descriptorResult(BluetoothGatt g,BluetoothGattDescriptor d,int code){
+        if(!visible||gatt!=g||d!=listenDescriptor||(listenState!=1&&listenState!=3))return;
+        ui.removeCallbacks(listenTimeout);
+        if(code!=BluetoothGatt.GATT_SUCCESS){notificationStats.failed(code);disconnect();message("Notification configuration rejected ("+code+"). No retry or pairing attempted.");return;}
+        if(listenState==1){
+            listenState=2;listenStatus.setText("Listening · waiting for the bike to send data.");
+            ui.postDelayed(listenDeadline,SAMPLE_MS);
+        }else{
+            try{gatt.setCharacteristicNotification(listenTarget,false);}catch(RuntimeException ignored){}
+            listenState=0;notificationStats.clearRaw();listenButton.setText("Listen for data · 45 seconds");sampleButton.setEnabled(true);
+            listenStatus.setText("Listening finished · "+notificationStats.summary());
+        }
+    }
+    private void stopListening(String reason){
+        ui.removeCallbacks(listenDeadline);
+        if(listenState==0)return;
+        if(listenState==3)return;
+        if(listenState==1){disconnect();message("Stopped before notification setup completed.");return;}
+        listenState=3;listenStatus.setText(reason+" Turning off notifications…");
+        if(!configureListener(false)){notificationStats.failed(-2);disconnect();message("Disconnected after notification cleanup failed.");return;}
+        ui.postDelayed(listenTimeout,READ_MS);
+    }
+    private void notification(BluetoothGatt g,BluetoothGattCharacteristic c,byte[] value){
+        try{
+            if(!visible||gatt!=g||listenState!=2||c!=listenTarget||!listenerAllowed())return;
+            notificationStats.received(value);
+            listenStatus.setText("Notifications · "+notificationStats.summary()+" · undecoded");
+            if(notificationStats.count+notificationStats.empty+notificationStats.errors>=200)stopListening("Sample limit reached.");
+        }finally{if(value!=null)Arrays.fill(value,(byte)0);}
+    }
     private void disconnect(){
         stopSampling("Disconnected.");
+        ui.removeCallbacks(listenTimeout);ui.removeCallbacks(listenDeadline);
+        if(gatt!=null&&listenTarget!=null&&listenState!=0)try{gatt.setCharacteristicNotification(listenTarget,false);}catch(RuntimeException ignored){}
+        listenState=0;notificationStats.clearRaw();
+        if(listenButton!=null){listenButton.setEnabled(false);listenButton.setText("Listen for data · 45 seconds");}
+        if(listenStatus!=null)listenStatus.setText("Disconnected · "+notificationStats.summary());
         if(connectionTimeout!=null)ui.removeCallbacks(connectionTimeout);connectionTimeout=null;
         if(readTimeout!=null)ui.removeCallbacks(readTimeout);readTimeout=null;pending=null;pendingSample=false;
         BluetoothGatt old=gatt;gatt=null;if(old!=null){try{old.disconnect();}catch(RuntimeException ignored){}try{old.close();}catch(RuntimeException ignored){}}
@@ -383,6 +476,8 @@ public final class BleDiagnosticActivity extends Activity {
             report.append("Raptee sample statistics (not decoded telemetry):\n");
             for(Map.Entry<String,BleFormat.SampleStat> entry:sampleStats.entrySet())report.append(entry.getKey()).append(" ").append(entry.getValue().summary()).append('\n');
         }
+        if(notificationStats.count+notificationStats.empty+notificationStats.errors>0)
+            report.append("Raptee notifications (not decoded telemetry): ").append(notificationStats.summary()).append('\n');
         ClipboardManager clipboard=(ClipboardManager)getSystemService(Context.CLIPBOARD_SERVICE);
         if(clipboard!=null){clipboard.setPrimaryClip(ClipData.newPlainText("BLE service inventory",report.toString()));message("Report copied. Paste it into your private support chat.");}
     }

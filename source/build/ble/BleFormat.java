@@ -2,6 +2,7 @@ package com.t30.rideplanner;
 
 import java.util.Locale;
 import java.util.Arrays;
+import java.nio.charset.StandardCharsets;
 
 /** Pure helpers for displaying untrusted, bounded diagnostics. */
 final class BleFormat {
@@ -14,6 +15,22 @@ final class BleFormat {
         if((flags&2)==0||(flags&(4|8|64))!=0)return false;
         for(int i=1;i<=5;i++)if(("5261a470-7465-4e48-b56f-72617010000"+i).equalsIgnoreCase(characteristic))return true;
         return false;
+    }
+    static final String RAPTEE_NOTIFY="5261a470-7465-4e48-b56f-726170100005";
+    static final String CCCD="00002902-0000-1000-8000-00805f9b34fb";
+    static boolean rapteeNotify(String service,String characteristic,int flags,String descriptor){
+        return rapteeReadable(service,characteristic,flags)&&RAPTEE_NOTIFY.equalsIgnoreCase(characteristic)
+            &&(flags&16)!=0&&CCCD.equalsIgnoreCase(descriptor);
+    }
+    static String privateDisplay(String service,String characteristic,byte[] value){
+        if(RAPTEE_SERVICE.equalsIgnoreCase(service)&&characteristic!=null){
+            if(characteristic.equalsIgnoreCase("5261a470-7465-4e48-b56f-726170100003"))
+                return "Vehicle identifier hidden for privacy ("+value.length+" bytes).";
+            String ascii=value.length<=32?new String(value,StandardCharsets.US_ASCII):"";
+            if(characteristic.equalsIgnoreCase("5261a470-7465-4e48-b56f-726170100001")&&ascii.equals("RAPTEE"))return "Manufacturer: RAPTEE";
+            if(characteristic.equalsIgnoreCase("5261a470-7465-4e48-b56f-726170100002")&&ascii.matches("T30 [0-9]{4}"))return "Model: "+ascii;
+        }
+        return hex(value);
     }
     // Bounded in-memory comparison; no raw data or digest is exported.
     static final class SampleStat {

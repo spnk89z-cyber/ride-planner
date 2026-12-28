@@ -1,6 +1,6 @@
 {
-  "build": 20,
-  "notes": "Full map close/reopen, accurate stationary GPS and optional dashboard comparison, improved mapped signals, honest live traffic status, and conservative opt-in impact checks.",
+  "build": 22,
+  "notes": "Charging networks along the route from the open EV Charge India dataset, with network filter, grey unverified-plug stations and a Google Maps check link.",
   "apk": {
     "versionCode": 5,
     "url": "https://spnk89z-cyber.github.io/ride-planner/downloads/RidePlanner.apk",
@@ -11,5 +11,5 @@
   "community": "community.json",
   "reviews": "reviews.json",
   "trafficKey": "",
-  "sha256": "9d8ec08738d2f2616c94f56d172239af5b3d6e5a06f84f7dc562a1ec5c742ad9"
+  "sha256": "3dd74227abb70e0073dd8c3e549de318639a1cff461c84e45844a535b493d2bb"
 }

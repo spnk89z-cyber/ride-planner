@@ -6,6 +6,14 @@ A no-subscription motorcycle and scooter ride planner, supporting electric and p
 - **Android APK:** https://spnk89z-cyber.github.io/ride-planner/download/
 - **Privacy:** https://spnk89z-cyber.github.io/ride-planner/privacy.html
 
+## Build 22
+
+- Charging stops now come from OpenStreetMap plus the open [EV Charge India dataset](https://github.com/reclaimchennai/india-ev-charging-dataset) (ODbL 1.0, compiled 1 December 2026), including Tata Power, Shell Recharge, Jio-bp, Statiq, HPCL, BPCL and Zeon. If one source is unreachable the other is still used.
+- Only the 1-degree squares a route or search touches are downloaded from `stations/`. Regenerate them with `python source/make_stations.py <charging_stations.csv> --date YYYY-MM-DD`; keep `stations/README.md` (attribution and licence) up to date.
+- Layers > Charging networks hides networks from the map and the stop planner. Personal and community stations are never hidden.
+- Stations with no published plug type are grey and excluded from planning unless "Use chargers with no plug listed" is on.
+- This is a snapshot, not live availability. Each station has a Check in Google Maps link.
+
 ## Build 20
 
 - Close the route/details sheet completely with the X or swipe down; use Route details to reopen. The speed and energy HUD remains visible during rides.

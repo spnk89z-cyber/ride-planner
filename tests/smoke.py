@@ -1,5 +1,6 @@
 """Deterministic browser regression tests (all third-party requests mocked)."""
-import contextlib, hashlib, http.server, json, threading
+import contextlib, hashlib, http.server, json, threading, time, zipfile
+from urllib.parse import urlparse, parse_qs
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
 
@@ -8,7 +9,7 @@ def browser_test():
     source = (ROOT / 'app.html').read_text(encoding='utf-8')
     # Test-only access to the app's lexical core without adding production globals.
     hook = """window.__test={
-        startRide,onFix,stopRide,renderSpeedometer,speedReading,speedEnergy,validPoint,cleanStops,cleanCommunity,cleanReviews,compat,simulate,liveBatteryAt,estBat,parseGpx,gmLink,verifyUpdate,localAnswer,localBrief,aiCall,pick,planRide,grpCode,
+        loadWeather,routeWeatherReport,weatherSamples,renderRouteWeather,staleWeather(){WX_META.lastGood=Date.now()-91*60e3;renderRouteWeather()},startRide,onFix,stopRide,renderSpeedometer,speedReading,speedEnergy,validPoint,cleanStops,cleanCommunity,cleanReviews,compat,simulate,liveBatteryAt,estBat,parseGpx,gmLink,verifyUpdate,localAnswer,localBrief,aiCall,pick,planRide,grpCode,
         setup({route,stations,bike,settings,elevation=null,loaded=true}){R=route;STN=stations||[];COMM=[];mine=[];S.bike=BIKES.find(x=>x.md===bike)||BIKES[0];Object.assign(S,settings||{});STN.forEach(c=>{c.off=c.off||0});ELE=elevation;WX=[];SIG=[];HAZ=[];stLoaded=loaded;PLAN=simulate();renderPlan();return{trust:PLAN.trust,missing:PLAN.missing,conditional:PLAN.conditional,final:PLAN.final,charges:PLAN.charges.map(c=>({km:c.km,ch:c.ch?.id||null,arrive:c.arrive,leave:c.leave}))};},
         live(x,adj=0){RIDE={along:x,adj};const result=estBat();RIDE=null;return result},
         setNote(id,state){notes[id]={s:state,t:Date.now()}},
@@ -16,12 +17,16 @@ def browser_test():
         seedLearning(){LEARN[bikeLabel()]={f:1.1,n:2};renderLearnStatus()},learned(){return learnRec()},getCloud(){return S.cloudAI},freeRide(){R=null;PLAN=null;S.start=80;S.limits=false;S.voice=false;S.group='';startRide()},rideState(){return {energy:RIDE.energyPct,dist:RIDE.dist,speed:RIDE.spd}},stale(){RIDE.speedAt=Date.now()-20000;renderSpeedometer()}
     };"""
     document = source.replace('window.__rpBooted=true;',hook+'\nwindow.__rpBooted=true;')
+    with zipfile.ZipFile(ROOT/'downloads'/'RidePlanner.apk') as apk:
+        legacy=apk.read('assets/index.html')
     class Handler(http.server.SimpleHTTPRequestHandler):
         def __init__(self,*a,**kw):super().__init__(*a,directory=str(ROOT),**kw)
         def log_message(self,*a): pass
         def do_GET(self):
             if self.path.startswith('/test.html'):
                 b=document.encode();self.send_response(200);self.send_header('Content-Type','text/html; charset=utf-8');self.send_header('Content-Length',str(len(b)));self.end_headers();self.wfile.write(b)
+            elif self.path.startswith('/legacy.html'):
+                self.send_response(200);self.send_header('Content-Type','text/html; charset=utf-8');self.send_header('Content-Length',str(len(legacy)));self.end_headers();self.wfile.write(legacy)
             else:super().do_GET()
     server=http.server.ThreadingHTTPServer(('127.0.0.1',0),Handler);threading.Thread(target=server.serve_forever,daemon=True).start()
     try:
@@ -34,9 +39,20 @@ def browser_test():
                 url=route.request.url
                 if url.startswith('http://127.0.0.1:'): return route.continue_()
                 external.append(url)
-                if 'config.json' in url:return route.fulfill(json=json.loads((ROOT/'config.json').read_text()))
-                if 'community.json' in url:return route.fulfill(json=[])
-                if 'reviews.json' in url:return route.fulfill(json={})
+                if 'config.json' in url:return route.fulfill(headers={'access-control-allow-origin':'*'},json=json.loads((ROOT/'config.json').read_text()))
+                if 'community.json' in url:return route.fulfill(headers={'access-control-allow-origin':'*'},json=[])
+                if 'reviews.json' in url:return route.fulfill(headers={'access-control-allow-origin':'*'},json={})
+                if 'api.open-meteo.com/v1/forecast?' in url:
+                    q=parse_qs(urlparse(url).query)
+                    assert q['timezone']==['GMT'] and q['timeformat']==['unixtime']
+                    n=len(q['latitude'][0].split(','))
+                    assert 3<=n<=24
+                    day=int(time.time()//86400)*86400
+                    forecast=[]
+                    for i in range(n):
+                        wet=i==n//2
+                        forecast.append({'hourly':{'time':[day+j*3600 for j in range(168)],'temperature_2m':[26]*168,'precipitation_probability':[80 if wet else 5]*168,'wind_speed_10m':[10]*168,'wind_direction_10m':[0]*168,'wind_gusts_10m':[18]*168,'visibility':[10000]*168,'weather_code':[61 if wet else 0]*168},'daily':{'time':[day+j*86400 for j in range(7)],'sunset':[day+j*86400+18*3600 for j in range(7)]}})
+                    return route.fulfill(headers={'access-control-allow-origin':'*'},json=forecast)
                 return route.abort()
             page.route('**/*',intercept)
             page.add_init_script("""navigator.geolocation.watchPosition=()=>1;navigator.geolocation.clearWatch=()=>{};localStorage.setItem('rp.s', JSON.stringify({bike:{mk:'Raptee',md:'T30',t:'ev',kwh:5.4,kg:177,modes:[['Comfort',150,65],['Power',100,100],['Sprint',78,135]],con:[['ccs2',6.5],['socket',3.2]]},mode:'Comfort',voice:false,theme:'light'}));localStorage.setItem('rp.trip',JSON.stringify({stops:[{name:'',lat:null,lng:null},{name:'',lat:null,lng:null}]}))""")
@@ -93,6 +109,20 @@ def browser_test():
             short['settings']['cruise']=65
             faster=page.evaluate("d=>__test.setup(d)",short)
             assert faster['final']<flat['final'],(faster,flat)
+            short['settings']['cruise']=49
+            page.evaluate("d=>__test.setup(d)",short)
+            page.evaluate("async()=>await __test.loadWeather()")
+            report=page.evaluate("()=>__test.routeWeatherReport()")
+            assert report['available']==3 and report['risks'][0]['km']==4,report
+            expect(page.locator('#wxSummaryText')).to_contain_text('Rain forecast')
+            assert page.locator('#wxDetail').get_attribute('open') is None
+            assert 'Rain forecast' in page.evaluate("()=>__test.localAnswer('Weather on my route?')")
+            page.evaluate("()=>__test.startRide()")
+            page.evaluate("()=>__test.onFix({timestamp:Date.now(),coords:{latitude:12,longitude:80,accuracy:5,speed:10,heading:0}})")
+            expect(page.locator('#nav .navWx')).to_contain_text('Rain forecast')
+            page.evaluate("()=>__test.stopRide()")
+            page.evaluate("()=>__test.staleWeather()")
+            expect(page.locator('#wxSummaryText')).to_contain_text('out of date')
             # Actual OTA hash + wrong build/hash rejection
             cfg=json.loads((ROOT/'config.json').read_text()); assert cfg['sha256']==hashlib.sha256((ROOT/'app.html').read_bytes()).hexdigest()
             assert page.evaluate("async ([html,c])=>__test.verifyUpdate(html,c)",[source,cfg])
@@ -117,6 +147,46 @@ def browser_test():
             assert page.evaluate("()=>__test.learned()") is None
             expect(page.locator('#learnStatus')).to_contain_text('dashboard')
             assert not errors, errors
+            # Real legacy embedded HTML from the existing signed APK, with a mocked native bridge.
+            native=browser.new_context(viewport={'width':390,'height':844},service_workers='block')
+            np=native.new_page();target={'cfg':cfg,'html':source}
+            def native_intercept(route):
+                url=route.request.url
+                if url.startswith('http://127.0.0.1:'):return route.continue_()
+                if 'config.json' in url:
+                    # Once the next build is offered, primary Pages deliberately lags behind GitHub raw.
+                    if 'github.io' in url and target['cfg']['build']>cfg['build']:return route.fulfill(headers={'access-control-allow-origin':'*'},json=cfg)
+                    return route.fulfill(headers={'access-control-allow-origin':'*'},json=target['cfg'])
+                if 'app.html' in url:return route.fulfill(headers={'access-control-allow-origin':'*'},body=target['html'],content_type='text/html')
+                if 'community.json' in url:return route.fulfill(headers={'access-control-allow-origin':'*'},json=[])
+                if 'reviews.json' in url:return route.fulfill(headers={'access-control-allow-origin':'*'},json={})
+                return route.abort()
+            np.route('**/*',native_intercept)
+            np.add_init_script("""window.T30={};navigator.geolocation.watchPosition=()=>1;navigator.geolocation.clearWatch=()=>{};navigator.geolocation.getCurrentPosition=()=>{};if(!localStorage.getItem('rp.s'))localStorage.setItem('rp.s',JSON.stringify({bike:{mk:'Raptee',md:'T30',t:'ev',kwh:5.4,kg:177,modes:[['Comfort',150,65]],con:[['ccs2',6.5]]},mode:'Comfort',voice:false,rider:83}));localStorage.setItem('rp.test-saved','preserve')""")
+            np.goto(f'http://127.0.0.1:{server.server_port}/legacy.html')
+            np.wait_for_function("()=>JSON.parse(localStorage.getItem('rp.ota')||'null')?.build==="+str(cfg['build']),timeout=40000)
+            np.reload()
+            np.wait_for_function("()=>document.querySelector('meta[name=rp-build]')?.content==='"+str(cfg['build'])+"'&&window.__rpBooted===true",timeout=40000)
+            assert np.evaluate("JSON.parse(localStorage.getItem('rp.ota')).ok") is True
+            assert np.evaluate("JSON.parse(localStorage.getItem('rp.s')).rider")==83
+            np.wait_for_timeout(1600)
+            if np.locator('#modal').is_visible():
+                np.locator('#modal [data-act=close]').first.click()
+            # A future build is detected via raw GitHub when Pages still serves the previous manifest.
+            next_build=cfg['build']+1
+            next_html=source.replace(f'<meta name="rp-build" content="{cfg["build"]}">',f'<meta name="rp-build" content="{next_build}">',1)
+            target.update(cfg={**cfg,'build':next_build,'sha256':hashlib.sha256(next_html.encode()).hexdigest()},html=next_html)
+            np.evaluate("document.querySelector('#rideIdle [data-act=ride]').click()")
+            np.wait_for_function("document.body.classList.contains('riding')")
+            np.evaluate("document.querySelector('[data-act=checkupd]').click()")
+            np.wait_for_function("()=>JSON.parse(localStorage.getItem('rp.ota')||'null')?.build==="+str(next_build),timeout=40000)
+            np.wait_for_timeout(9500)
+            assert np.locator('meta[name=rp-build]').get_attribute('content')==str(cfg['build']), 'Updated during active ride!'
+            np.evaluate("document.querySelector('[data-act=stopride]').click()")
+            np.wait_for_function("()=>document.querySelector('meta[name=rp-build]')?.content==='"+str(next_build)+"'&&window.__rpBooted===true",timeout=35000)
+            assert np.evaluate("JSON.parse(localStorage.getItem('rp.s')).rider")==83
+            assert np.evaluate("JSON.parse(localStorage.getItem('rp.ota')).ok") is True
+            native.close()
             browser.close()
     finally:server.shutdown();server.server_close()
 if __name__=='__main__':browser_test();print('Browser regression tests passed.')

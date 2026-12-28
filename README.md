@@ -6,6 +6,11 @@ A no-subscription motorcycle and scooter ride planner, supporting electric and p
 - **Android APK:** https://spnk89z-cyber.github.io/ride-planner/download/
 - **Privacy:** https://spnk89z-cyber.github.io/ride-planner/privacy.html
 
+## Build 19
+
+- Route weather at up to 24 evenly spaced road checkpoints, matched to estimated arrival time, with a compact expandable summary and upcoming weather advisories during navigation. Hourly forecast, not live radar; no alerts without reliable on-route GPS. Refresh every 30 minutes while riding; retry after 10 minutes, mark stale forecasts after 90 minutes. Free Open-Meteo API for non-commercial use, quota limited; no paid services.
+- More reliable native web OTA checks on startup, resume, connectivity recovery and every five minutes in the foreground; a cache-independent raw GitHub fallback, SHA-256 verification and automatic application only while idle, with no ride active. Existing Android installation package/version and signing key remain unchanged. Older builds must receive the first update through their existing updater.
+
 ## Build 18
 
 - Removed the oversized speed/range table and battery/elevation graph from route results. Arrival energy remains in the summary; speed, elevation, wind and learned consumption still affect range. Range learning status and reset are available in Settings.
@@ -51,7 +56,7 @@ The checked-in app is generated from `source/app.src.html` and `source/cities.js
 4. Commit the source, config and both generated pages together. Open a PR and wait for quality checks.
 5. Merge after verifying current Android OTA behavior and the web application. GitHub Pages publishes from the configured branch. Check that the deployed config matches the deployed `app.html` byte for byte.
 
-The already-installed Android shell checks the update on startup and offers a restart. Build 17+ verifies content SHA-256 and the build number before staging future updates. Older shells/builds use their existing update mechanism for the first upgrade; SHA-256 integrity is **not** cryptographic publisher authentication independent of the repository. Never publish unsigned or unreviewed files. The browser/PWA refreshes the hosted page and caches its shell for offline startup.
+The already-installed Android shell checks the update on startup. Build 19+ also periodically checks while visible and applies a verified web update when idle; older builds may require force-stop and reopen or tapping Check for updates. Build 17+ verifies content SHA-256 and the build number before staging future updates. Older shells/builds use their existing update mechanism for the first upgrade; SHA-256 integrity is **not** cryptographic publisher authentication independent of the repository. Never publish unsigned or unreviewed files. The browser/PWA refreshes the hosted page and caches its shell for offline startup.
 
 **Do not increment** `apk.versionCode` unless a new signed and device-tested APK has actually been uploaded. Android always controls whether an installation is allowed.
 

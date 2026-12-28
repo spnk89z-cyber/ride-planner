@@ -8,12 +8,12 @@ def browser_test():
     source = (ROOT / 'app.html').read_text(encoding='utf-8')
     # Test-only access to the app's lexical core without adding production globals.
     hook = """window.__test={
-        validPoint,cleanStops,cleanCommunity,cleanReviews,compat,simulate,liveBatteryAt,estBat,parseGpx,gmLink,verifyUpdate,localAnswer,localBrief,aiCall,pick,planRide,grpCode,
+        startRide,onFix,stopRide,renderSpeedometer,speedReading,speedEnergy,validPoint,cleanStops,cleanCommunity,cleanReviews,compat,simulate,liveBatteryAt,estBat,parseGpx,gmLink,verifyUpdate,localAnswer,localBrief,aiCall,pick,planRide,grpCode,
         setup({route,stations,bike,settings,loaded=true}){R=route;STN=stations||[];COMM=[];mine=[];S.bike=BIKES.find(x=>x.md===bike)||BIKES[0];Object.assign(S,settings||{});STN.forEach(c=>{c.off=c.off||0});ELE=null;WX=[];SIG=[];HAZ=[];stLoaded=loaded;PLAN=simulate();renderPlan();return{trust:PLAN.trust,missing:PLAN.missing,conditional:PLAN.conditional,final:PLAN.final,charges:PLAN.charges.map(c=>({km:c.km,ch:c.ch?.id||null,arrive:c.arrive,leave:c.leave}))};},
         live(x,adj=0){RIDE={along:x,adj};const result=estBat();RIDE=null;return result},
         setNote(id,state){notes[id]={s:state,t:Date.now()}},
         route(){return R},getPlan(){return PLAN},
-        getCloud(){return S.cloudAI}
+        getCloud(){return S.cloudAI},freeRide(){R=null;PLAN=null;S.start=80;S.limits=false;S.voice=false;S.group='';startRide()},rideState(){return {energy:RIDE.energyPct,dist:RIDE.dist,speed:RIDE.spd}},stale(){RIDE.speedAt=Date.now()-20000;renderSpeedometer()}
     };"""
     document = source.replace('window.__rpBooted=true;',hook+'\nwindow.__rpBooted=true;')
     class Handler(http.server.SimpleHTTPRequestHandler):
@@ -39,7 +39,7 @@ def browser_test():
                 if 'reviews.json' in url:return route.fulfill(json={})
                 return route.abort()
             page.route('**/*',intercept)
-            page.add_init_script("""localStorage.setItem('rp.s', JSON.stringify({bike:{mk:'Raptee',md:'T30',t:'ev',kwh:5.4,kg:177,modes:[['Comfort',150,65],['Power',100,100],['Sprint',78,135]],con:[['ccs2',6.5],['socket',3.2]]},mode:'Comfort',voice:false,theme:'light'}));localStorage.setItem('rp.trip',JSON.stringify({stops:[{name:'',lat:null,lng:null},{name:'',lat:null,lng:null}]}))""")
+            page.add_init_script("""navigator.geolocation.watchPosition=()=>1;navigator.geolocation.clearWatch=()=>{};localStorage.setItem('rp.s', JSON.stringify({bike:{mk:'Raptee',md:'T30',t:'ev',kwh:5.4,kg:177,modes:[['Comfort',150,65],['Power',100,100],['Sprint',78,135]],con:[['ccs2',6.5],['socket',3.2]]},mode:'Comfort',voice:false,theme:'light'}));localStorage.setItem('rp.trip',JSON.stringify({stops:[{name:'',lat:null,lng:null},{name:'',lat:null,lng:null}]}))""")
             page.goto(f'http://127.0.0.1:{server.server_port}/test.html')
             page.wait_for_function('window.__rpBooted===true')
             assert page.title()=='Ride Planner'
@@ -83,6 +83,17 @@ def browser_test():
             assert page.evaluate("async ([html,c])=>__test.verifyUpdate(html,c)",[source,cfg])
             assert not page.evaluate("async ([html,c])=>__test.verifyUpdate(html+'changed',c)",[source,cfg])
             assert not page.evaluate("async ([html,c])=>__test.verifyUpdate(html,{...c,build:c.build+1})",[source,cfg])
+            page.evaluate("()=>__test.freeRide()")
+            expect(page.locator('#speedo')).to_be_visible()
+            page.evaluate("()=>{const t=Date.now();__test.onFix({timestamp:t-2000,coords:{latitude:12,longitude:80,accuracy:5,speed:15,heading:0}});__test.onFix({timestamp:t,coords:{latitude:12.00025,longitude:80,accuracy:5,speed:15,heading:0}})}")
+            expect(page.locator('#spd')).to_have_text('54')
+            state=page.evaluate("()=>__test.rideState()")
+            assert state['energy']<80 and state['dist']>0, state
+            expect(page.locator('#mapEnergy')).to_contain_text('%')
+            page.evaluate("()=>__test.stale()")
+            expect(page.locator('#spd')).to_have_text('–')
+            page.evaluate("()=>__test.stopRide()")
+            expect(page.locator('#speedo')).not_to_be_visible()
             page.locator('[data-tab=settings]').click();expect(page.locator('#setForm')).to_be_visible();expect(page.locator('#set_cloudAI')).not_to_be_checked()
             expect(page.locator('#set_geminiKey')).to_have_attribute('type','password')
             assert not errors, errors

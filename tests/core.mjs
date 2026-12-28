@@ -13,17 +13,18 @@ const sections=[
  ['function liveBatteryAt(x)','function passedStops()'],
  ['async function verifyUpdate(html,cfg)','async function checkUpdates(manual)'],
  ['function grpCode()','function joinGroup(code)'],
+ ['function speedReading(','function startRide()'],
  ['function browserAI(messages','async function aiCall(messages'] // asynchronous declaration fixed below
 ];
 sections[0][1]='/* ---------- bike catalog'; // includes city declaration; harmless in VM
-sections[6][0]='async function browserAI(messages';
+sections[7][0]='async function browserAI(messages';
 const extract=(a,b)=>{const i=html.indexOf(a),j=html.indexOf(b,i+a.length);assert(i>=0&&j>i,`Cannot find ${a}`);return html.slice(i,j)};
 const base=vm.createContext({console,Date,Math,Number,TextEncoder,URL,Map,Uint8Array,crypto:webcrypto,setTimeout,clearTimeout,AbortController,
  BASE:'https://spnk89z-cyber.github.io/ride-planner/',R:null,PLAN:null,RIDE:null,STN:[],COMM:[],mine:[],notes:{},fav:{},stLoaded:true,SIG:[],SIGWAIT:20,
  S:{start:100,reserve:15,target:90,rest:0,unknown:false,dcPrice:22,acPrice:12,deviceAI:false},globalThis:null,
  prof:()=>({kwh:5.4,tank:12,kg:177}),isEV:()=>true,bikeCons:()=>[['ccs2',6.5],['socket',3.2]],
  num:(v,d,lo,hi)=>Number.isFinite(parseFloat(v))?Math.min(hi,Math.max(lo,parseFloat(v))):d,
- effRange:()=>100,extFn:()=>()=>0,windFn:()=>()=>0,cruiseV:()=>49,modeCap:()=>65,rangeAt:()=>100,
+ hav:(a,b)=>111.32*Math.hypot(b.lat-a.lat,b.lng-a.lng),effRange:()=>100,extFn:()=>()=>0,windFn:()=>()=>0,cruiseV:()=>49,modeCap:()=>65,rangeAt:v=>v<=50?100:60,
  pointAt:km=>({lat:12+km/250,lng:80+km/250}),stopMin:()=>25,depTime:()=>0,timeV:()=>50,sigBetween:()=>0,TX:()=>({stop:'Charging stop'}),
  projectOnRoute:(lat,lng)=>({along:(lat-12)*250,off:0}),esc:s=>String(s)
 });base.globalThis=base;
@@ -50,4 +51,12 @@ base.S.start=12;call('PLAN=simulate()');assert.equal(base.PLAN.trust,'bad');
 base.html=html;base.cfg=cfg;
 assert(await call('verifyUpdate(html,cfg)'));assert.equal(await call('verifyUpdate(html+"x",cfg)'),false);assert.equal(await call('verifyUpdate(html,{...cfg,build:99})'),false);
 assert.equal(await call('browserAI([], "", {})'),null);
+assert.equal(call("speedReading({lat:12,lng:80,acc:5,t:10000},null,15,10000).speed"),54);
+assert.equal(call("speedReading({lat:12,lng:80,acc:80,t:10000},null,15,10000).speed"),null);
+assert.equal(call("speedReading({lat:12,lng:80,acc:5,t:10000},null,15,30000).speed"),null);
+assert.equal(call("speedReading({lat:12,lng:80,acc:5,t:10000},null,0,10000).speed"),0);
+assert(call("speedReading({lat:12.0001,lng:80,acc:5,t:10000},{lat:12,lng:80,acc:5,t:8000},null,10000).speed")>0);
+assert(call("speedEnergy(10,90)>speedEnergy(10,45)"));
+assert.equal(call("speedEnergy(0,100)"),0);
+base.RIDE={energyPct:42,along:1000,adj:0};assert.equal(call('estBat()'),42);
 console.log('Production planning, data validation, safe links, group code, OTA integrity, and AI fallback checks passed.');

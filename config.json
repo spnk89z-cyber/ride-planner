@@ -1,6 +1,6 @@
 {
   "build": 17,
-  "notes": "Safer range and station plans, private ride assistant, offline route recovery, installable web app, and secure update checks.",
+  "notes": "Live map GPS speed and pace-aware range, safer station plans, private AI, pre-ride checklist, offline app and secure updates.",
   "apk": {
     "versionCode": 5,
     "url": "https://spnk89z-cyber.github.io/ride-planner/downloads/RidePlanner.apk",
@@ -11,5 +11,5 @@
   "community": "community.json",
   "reviews": "reviews.json",
   "trafficKey": "",
-  "sha256": "77157c7a9a0592707e1a4518c349f3923d22b0256390d1997a5b0ed8dd03a9e6"
+  "sha256": "bd48cd55687ba55b5af7fd2cc25665ea7c00f2307249693beddba4da991c6bc9"
 }

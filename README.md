@@ -10,6 +10,8 @@ A no-subscription motorcycle and scooter ride planner, supporting electric and p
 
 - Route confidence: distinguishes offline distance estimates, previously saved routes, unverified connectors and missing stations; warns when arrival and energy estimates are conditional.
 - Charger/fuel stop selection checks downstream reachability, avoids recently marked non-working stations, matches community/personal connector types, caps charging power to bike/station capability and keeps the configured reserve.
+- The map now has a fixed-position large GPS speed display and estimated battery/fuel and remaining range, including free ride without a route. GPS speed is the second input to distance-based live energy use; unsupported, weak or stale readings display a dash. Enter dashboard readings when safely stopped to calibrate.
+- Pre-ride checklist, quick start guide, app sharing and estimated energy consumption in ride summaries.
 - GPS mode no longer assumes the rider recharged simply by passing a planned stop. Enter the actual dashboard reading after charging or refuelling. Saved road geometry is used as a fallback if the road service is temporarily unavailable; straight-line estimates are not turn-by-turn navigation.
 - Private built-in trip assessment, optional ready desktop browser on-device LLM, optional self-hosted Ollama adapter and optional Gemini free-tier access. See [AI setup](ai-proxy/README.md). No cloud AI requests by default.
 - Installable web app and offline shell; export GPX and personal ride data. Groups require a sharing acknowledgement and validate incoming messages.

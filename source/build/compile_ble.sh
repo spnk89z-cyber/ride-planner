@@ -11,8 +11,8 @@ mkdir -p "$OUT"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 mkdir "$WORK/classes"
-javac --release 8 -cp "$JAR" -d "$WORK/classes" "$HERE"/ble/*.java
+javac --release 8 -cp "$JAR" -d "$WORK/classes" "$HERE"/ble/*.java "$HERE"/backup/*.java
 mapfile -d '' CLASS_FILES < <(find "$WORK/classes" -type f -name '*.class' -print0)
 "$D8" --lib "$JAR" --min-api 24 --output "$WORK" "${CLASS_FILES[@]}"
 cp "$WORK/classes.dex" "$OUT/classes.dex"
-echo "Bluetooth diagnostic DEX: $OUT/classes.dex"
+echo "Bluetooth and backup DEX: $OUT/classes.dex"

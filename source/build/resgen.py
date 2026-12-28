@@ -7,7 +7,8 @@ ATTR_IDS = {
     'exported': 0x01010010, 'screenOrientation': 0x0101001e, 'configChanges': 0x0101001f,
     'minSdkVersion': 0x0101020c, 'versionCode': 0x0101021b, 'versionName': 0x0101021c,
     'windowSoftInputMode': 0x0101022b, 'targetSdkVersion': 0x01010270, 'hardwareAccelerated': 0x010102d3,
-    'usesCleartextTraffic': 0x010104ec, 'drawable': 0x01010199,
+    'usesCleartextTraffic': 0x010104ec, 'drawable': 0x01010199, 'mimeType': 0x01010026,
+    'excludeFromRecents': 0x01010017,
 }
 T_REF, T_STR, T_DEC, T_HEX, T_BOOL = 0x01, 0x03, 0x10, 0x11, 0x12
 

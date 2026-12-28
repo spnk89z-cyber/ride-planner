@@ -1,15 +1,15 @@
 {
   "build": 21,
-  "notes": "Connected vehicle diagnostics entry with optional native read-only BLE scanner; compatible with existing APK. Native release requires original signing key and physical testing.",
+  "notes": "Back up and restore rides, and move to the new Bluetooth-ready Android app, Ride Planner+.",
   "apk": {
-    "versionCode": 5,
+    "versionCode": 6,
     "url": "https://spnk89z-cyber.github.io/ride-planner/downloads/RidePlanner.apk",
-    "notes": "Adds voice search and home screen shortcuts (long-press the app icon)."
+    "notes": "Adds Bluetooth diagnostics. Your rides stay here until you move them."
   },
   "aiProxy": "",
   "announcement": "",
   "community": "community.json",
   "reviews": "reviews.json",
   "trafficKey": "",
-  "sha256": "1c281b046bab44f0ba85bc29733e0c5b1f9725962af46b103ca6e1692da2c5b4"
+  "sha256": "53c651d65c37ee6086d0f9b7466b42b6d98c9181ca3a98b3908900994e4a5717"
 }

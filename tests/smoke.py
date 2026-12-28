@@ -5,6 +5,54 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
 
 ROOT = Path(__file__).resolve().parents[1]
+BIKE={'mk':'Raptee','md':'T30','t':'ev','kwh':5.4,'kg':177,'modes':[['Comfort',150,65]],'con':[['ccs2',6.5]]}
+RIDES=[{'id':1766900000000+i,'date':1766900000000+i*86400000,'bike':'Raptee T30','from':'Home <b>','to':'Chennai','km':12.5+i,'min':30,'moving':28,'max':80,'ev':True,'avg':27,'energy':.6,'estimated':True} for i in range(3)]
+
+def backup_test(browser,intercept,port):
+    """Old app export -> new app restore, with both native bridges mocked."""
+    def app(init):
+        ctx=browser.new_context(viewport={'width':390,'height':844},service_workers='block');p=ctx.new_page();p.route('**/*',intercept)
+        errs=[];p.on('pageerror',lambda e:errs.append(str(e)))
+        p.add_init_script("navigator.geolocation.watchPosition=()=>1;navigator.geolocation.clearWatch=()=>{};navigator.geolocation.getCurrentPosition=()=>{};"+init)
+        p.goto(f'http://127.0.0.1:{port}/test.html');p.wait_for_function('window.__rpBooted===true');return ctx,p,errs
+    seed={'rp.s':{'bike':BIKE,'mode':'Comfort','voice':False,'rider':83,'dashOffset':3,'geminiKey':'secret-key','sos':'+911234567890'},'rp.rides':RIDES,
+          'rp.saved':[{'name':'Home → Chennai','km':40,'stops':[{'name':'Home','lat':12.9,'lng':80.1},{'name':'Chennai','lat':13.08,'lng':80.27}]}],
+          'rp.places':[{'name':'Home','lat':12.9,'lng':80.1}],'rp.fav':{'n1':1}}
+    ctx,old,errs=app("window.NATIVE_VC=5;window.__shared=[];window.T30={share(t){__shared.push(t)}};if(!localStorage.getItem('rp.s'))for(const[k,v]of Object.entries("+json.dumps(seed)+"))localStorage.setItem(k,JSON.stringify(v));")
+    old.evaluate("document.querySelector('#apkUpdBtn').click()")
+    expect(old.locator('#modal')).to_contain_text('You have 3 rides')
+    old.get_by_role('button',name='Send my rides').click()
+    sent=old.evaluate("__shared[0]");data=json.loads(sent)
+    assert len(data['rides'])==3 and data['settings']['rider']==83
+    assert 'secret-key' not in sent and '+911234567890' not in sent
+    assert not errs,errs
+    ctx.close()
+    # The export already live in build 20 has version 1 and no settings.
+    v1=json.dumps({'format':'ride-planner-export','version':1,'exportedAt':'2026-12-28T00:00:00Z','rides':RIDES,'savedTrips':seed['rp.saved'],'places':seed['rp.places'],'stations':[],'bike':BIKE,'learned':{}},indent=2)
+    for text,rider in ((sent,83),(v1,80)):
+        ctx,new,errs=app("window.NATIVE_VC=6;window.T30={openBluetooth(){}};window.T30Backup={takeIncoming(){if(sessionStorage.t)return '';sessionStorage.t=1;return "+json.dumps(text)+"},pick(){},save(t){window.__saved=t}};")
+        expect(new.locator('#bkList')).to_contain_text('3 rides')
+        assert new.evaluate("localStorage.getItem('rp.rides')") is None,'Restored before the rider agreed'
+        with new.expect_navigation():new.get_by_role('button',name='Restore',exact=True).click()
+        new.wait_for_function('window.__rpBooted===true')
+        expect(new.locator('#rideList .li')).to_have_count(3)
+        expect(new.locator('#rideList')).to_contain_text('Home <b>')
+        assert new.evaluate("JSON.parse(localStorage.getItem('rp.s')).rider||80")==rider
+        assert new.evaluate("JSON.parse(localStorage.getItem('rp.s')).bike.md")=='T30'
+        # Restoring twice must not duplicate anything.
+        new.evaluate("t=>{window.T30Backup.takeIncoming=()=>t;rpIncoming()}",text)
+        expect(new.locator('#modal')).to_contain_text('0 new rides')
+        with new.expect_navigation():new.get_by_role('button',name='Restore',exact=True).click()
+        new.wait_for_function('window.__rpBooted===true')
+        assert len(new.evaluate("JSON.parse(localStorage.getItem('rp.rides'))"))==3 and len(new.evaluate("JSON.parse(localStorage.getItem('rp.saved'))"))==1
+        new.evaluate("document.querySelector('[data-act=backupmenu]').click()");new.get_by_role('button',name='Save backup file').click()
+        assert len(json.loads(new.evaluate('__saved'))['rides'])==3
+        for bad in (text[:200],'{"format":"other"}'):
+            new.evaluate("t=>{window.T30Backup.takeIncoming=()=>t;rpIncoming()}",bad)
+            expect(new.locator('#toast')).to_contain_text('ackup')
+        assert not errs,errs
+        ctx.close()
+
 def browser_test():
     source = (ROOT / 'app.html').read_text(encoding='utf-8')
     # Test-only access to the app's lexical core without adding production globals.
@@ -17,7 +65,7 @@ def browser_test():
         seedLearning(){LEARN[bikeLabel()]={f:1.1,n:2};renderLearnStatus()},learned(){return learnRec()},getCloud(){return S.cloudAI},getCrash(){return S.crash},setOffset(v){S.dashOffset=v;renderSpeedometer()},panel(){return SH.snap},trafficStatus,trafficTest(){const old=MA.m,ready=MA.ready,kind=MA.kind,tu=MA.tU;let before=null;MA.m={getSource:()=>null,getLayer:id=>id==="me-halo"?{}:null,addSource(){},addLayer(l,b){before=b}};MA.ready=true;MA.kind="gl";S.tkey="mock-key";trafficApply();trafficStatus("live");const label=$("trafficState").textContent;S.tkey="";MA.m=old;MA.ready=ready;MA.kind=kind;MA.tU=tu;trafficStatus("loading");return{before,label}},freeRide(){R=null;PLAN=null;S.start=80;S.limits=false;S.voice=false;S.group='';startRide()},rideState(){return {energy:RIDE.energyPct,dist:RIDE.dist,speed:RIDE.spd}},stale(){RIDE.speedAt=Date.now()-20000;renderSpeedometer()}
     };"""
     document = source.replace('window.__rpBooted=true;',hook+'\nwindow.__rpBooted=true;')
-    with zipfile.ZipFile(ROOT/'downloads'/'RidePlanner.apk') as apk:
+    with zipfile.ZipFile(ROOT/'downloads'/'RidePlanner-v5.apk') as apk:
         legacy=apk.read('assets/index.html')
     class Handler(http.server.SimpleHTTPRequestHandler):
         def __init__(self,*a,**kw):super().__init__(*a,directory=str(ROOT),**kw)
@@ -179,6 +227,7 @@ def browser_test():
             assert dp.evaluate("window.__bleOpened")==1, 'Bluetooth diagnostic launched during ride'
             expect(dp.locator('#toast')).to_contain_text('Stop the ride')
             dp.close()
+            backup_test(browser,intercept,server.server_port)
             # Real legacy embedded HTML from the existing signed APK, with a mocked native bridge.
             native=browser.new_context(viewport={'width':390,'height':844},service_workers='block')
             np=native.new_page();target={'cfg':cfg,'html':source}

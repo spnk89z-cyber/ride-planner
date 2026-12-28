@@ -1,6 +1,6 @@
 {
-  "build": 20,
-  "notes": "Full map close/reopen, accurate stationary GPS and optional dashboard comparison, improved mapped signals, honest live traffic status, and conservative opt-in impact checks.",
+  "build": 21,
+  "notes": "Connected vehicle diagnostics entry with optional native read-only BLE scanner; compatible with existing APK. Native release requires original signing key and physical testing.",
   "apk": {
     "versionCode": 5,
     "url": "https://spnk89z-cyber.github.io/ride-planner/downloads/RidePlanner.apk",
@@ -11,5 +11,5 @@
   "community": "community.json",
   "reviews": "reviews.json",
   "trafficKey": "",
-  "sha256": "9d8ec08738d2f2616c94f56d172239af5b3d6e5a06f84f7dc562a1ec5c742ad9"
+  "sha256": "1c281b046bab44f0ba85bc29733e0c5b1f9725962af46b103ca6e1692da2c5b4"
 }

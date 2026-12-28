@@ -337,6 +337,23 @@ bridge_voice = Method(BRIDGE, 'voice', 'V', [STR], PUB, 4, [
     ('move-exception', 'v0'),
     ('return-void',)], annotate=True, tries=('ts', 'te', 'h'))
 
+# Only emitted when the compiled scanner DEX is packaged. Launches a native
+# screen; no scan, connect or read can be triggered from web content.
+bridge_ble = Method(BRIDGE, 'openBluetooth', 'V', [], PUB, 4, [
+    ('label', 'ts'),
+    ('new-instance', 'v0', t(INTENT)),
+    ('invoke-direct', ['v0'], m(INTENT, '<init>', 'V')),
+    ('const-string', 'v1', s('com.t30.rideplanner')),
+    ('const-string', 'v2', s('com.t30.rideplanner.BleDiagnosticActivity')),
+    ('invoke-virtual', ['v0', 'v1', 'v2'], m(INTENT, 'setClassName', INTENT, STR, STR)),
+    ('iget-object', 'v3', 'p0', F_ACT),
+    ('invoke-virtual', ['v3', 'v0'], m(ACT, 'startActivity', 'V', INTENT)),
+    ('label', 'te'),
+    ('return-void',),
+    ('label', 'h'),
+    ('move-exception', 'v0'),
+    ('return-void',)], annotate=True, tries=('ts', 'te', 'h'))
+
 recv_init = Method(RECV, '<init>', 'V', [], PUB | CONS, 0, [
     ('invoke-direct', ['p0'], m(BR, '<init>', 'V')),
     ('return-void',)])
@@ -376,8 +393,13 @@ classes = [
 ]
 
 
-def build():
-    return Dex(classes).build()
+def build(with_ble=False):
+    if not with_ble:
+        return Dex(classes).build()
+    candidate = list(classes)
+    candidate[2] = ClassDef(BRIDGE, OBJ, [('act', ACT, 0x1), ('tts', TTS, 0x1)],
+        [bridge_init, bridge_speak, bridge_share, bridge_open, bridge_lang, bridge_update, bridge_voice, bridge_ble], annotation_type=JSI)
+    return Dex(candidate).build()
 
 
 if __name__ == '__main__':

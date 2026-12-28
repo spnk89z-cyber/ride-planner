@@ -10,11 +10,16 @@ ROOT = Path(HERE).parents[1]
 ICON_ARCHIVE = ROOT / 'downloads' / 'RidePlanner.apk'
 A = 'android'
 
-def manifest():
+def manifest(with_ble=False):
     perms = ['INTERNET', 'ACCESS_NETWORK_STATE', 'ACCESS_FINE_LOCATION', 'ACCESS_COARSE_LOCATION', 'VIBRATE', 'REQUEST_INSTALL_PACKAGES']
     act = Elem('activity', [(A, 'name', 'str', PKG + '.MainActivity'), (A, 'exported', 'bool', True), (A, 'configChanges', 'hex', 0x0FA0), (A, 'windowSoftInputMode', 'hex', 0x10)],
                [Elem('intent-filter', [], [Elem('action', [(A, 'name', 'str', 'android.intent.action.MAIN')]), Elem('category', [(A, 'name', 'str', 'android.intent.category.LAUNCHER')])])])
-    app = Elem('application', [(A, 'label', 'str', 'Ride Planner'), (A, 'icon', 'ref', 0x7f010000), (A, 'theme', 'ref', 0x01030009), (A, 'hardwareAccelerated', 'bool', True)], [act])
+    activities = [act]
+    if with_ble:
+        # The preserved target SDK 29 wrapper uses legacy foreground scan permissions.
+        perms += ['BLUETOOTH', 'BLUETOOTH_ADMIN']
+        activities.append(Elem('activity', [(A, 'name', 'str', PKG + '.BleDiagnosticActivity'), (A, 'exported', 'bool', False)]))
+    app = Elem('application', [(A, 'label', 'str', 'Ride Planner'), (A, 'icon', 'ref', 0x7f010000), (A, 'theme', 'ref', 0x01030009), (A, 'hardwareAccelerated', 'bool', True)], activities)
     return axml(Elem('manifest', [(A, 'versionCode', 'int', VC), (A, 'versionName', 'str', VN), (None, 'package', 'str', PKG)],
         [Elem('uses-sdk', [(A, 'minSdkVersion', 'int', 24), (A, 'targetSdkVersion', 'int', 29)])] + [Elem('uses-permission', [(A, 'name', 'str', 'android.permission.' + p)]) for p in perms] + [app]))
 
@@ -41,7 +46,14 @@ def main():
     parser.add_argument('--version-code', type=int, default=5)
     parser.add_argument('--version-name', default='5.0')
     parser.add_argument('--output', type=Path, default=Path(OUT) / 'RidePlanner-unsigned.apk')
+    parser.add_argument('--ble-dex', type=Path, help='Compiled diagnostic classes.dex (packaged as classes2.dex)')
     args=parser.parse_args()
+    ble_dex = None
+    if args.ble_dex:
+        if args.version_code < 6: parser.error('Bluetooth candidate requires native version code 6 or later')
+        ble_dex = args.ble_dex.read_bytes()
+        if len(ble_dex) < 112 or not ble_dex.startswith(b'dex\n') or b'BleDiagnosticActivity' not in ble_dex:
+            parser.error('BLE DEX is not a compiled diagnostic payload')
     if args.version_code < 1: parser.error('version code must be positive')
     VC, VN = args.version_code, args.version_name
     args.output.parent.mkdir(parents=True, exist_ok=True)
@@ -53,8 +65,10 @@ def main():
     unsigned = str(args.output)
     with zipfile.ZipFile(unsigned, 'w') as z:
         w = lambda n, b, c: z.writestr(zipfile.ZipInfo(n, D), b, c)
-        w('AndroidManifest.xml', manifest(), zipfile.ZIP_DEFLATED)
-        w('classes.dex', app_dex.build(), zipfile.ZIP_DEFLATED)
+        w('AndroidManifest.xml', manifest(ble_dex is not None), zipfile.ZIP_DEFLATED)
+        w('classes.dex', app_dex.build(ble_dex is not None), zipfile.ZIP_DEFLATED)
+        if ble_dex is not None:
+            w('classes2.dex', ble_dex, zipfile.ZIP_DEFLATED)
         w('resources.arsc', res, zipfile.ZIP_STORED)
         w('res/drawable-anydpi-v26/icon.xml', adaptive(), zipfile.ZIP_DEFLATED)
         # Reuse the existing project-owned APK's icon assets, not an external build path.

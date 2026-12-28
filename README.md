@@ -6,6 +6,23 @@ A no-subscription motorcycle and scooter ride planner, supporting electric and p
 - **Android APK:** https://spnk89z-cyber.github.io/ride-planner/download/
 - **Privacy:** https://spnk89z-cyber.github.io/ride-planner/privacy.html
 
+## Build 21 candidate: connected vehicle diagnostics (not released)
+
+- Settings → Connected vehicle → Bluetooth diagnostics. The optional native Android scanner discovers nearby BLE devices and shows device name, RSSI and connectability. Riders select their own parked motorcycle dashboard, inspect available GATT services and characteristic access flags, and explicitly read a selected readable characteristic.
+- Standard generic BLE battery values are identified only by the Battery Service and Battery Level UUIDs. They are **not** used as traction-battery SOC or speed data: the manufacturer's mapping and real-bike comparison must be verified first. Proprietary values remain unidentified.
+- The scanner runs only in the foreground, stops scanning after 10 seconds, and disconnects if the native screen is left. It performs no vehicle control, bond management, writes, notifications/descriptor subscriptions, firmware operations, key cloning or cloud requests. The remote key may be visible as a BLE advertisement if it uses BLE; do not connect to or read keyfobs or locks. Other RF technologies cannot be scanned by the phone's BLE radio.
+- The report contains selected service and characteristic UUIDs and properties, excluding device addresses, credentials and raw values. No data is uploaded automatically.
+- Native version 6 candidate requires the original release signing key, a physical Android Bluetooth test, and a correctly signed replacement APK before increasing `apk.versionCode` in config. Build 21 is staged on a development branch; the production APK stays at version 5. Existing APKs and browser users see an honest requirement notice.
+- Compile with an Android SDK (platform 35, build-tools 35.0.0), JDK and Python:
+
+```sh
+bash source/build/compile_ble.sh /tmp/ble-native
+python source/build/build.py --version-code 6 --version-name 6.0 --ble-dex /tmp/ble-native/classes.dex --output /tmp/RidePlanner-Bluetooth-unsigned.apk
+python tests/ble_package.py /tmp/RidePlanner-Bluetooth-unsigned.apk
+```
+
+The existing wrapper remains on target SDK 29 for compatibility, using legacy Bluetooth permissions and explicit foreground location permission. Test on supported Android releases (particularly Android 12–16) before shipping. The unsigned candidate is not an installable production update.
+
 ## Build 20
 
 - Close the route/details sheet completely with the X or swipe down; use Route details to reopen. The speed and energy HUD remains visible during rides.

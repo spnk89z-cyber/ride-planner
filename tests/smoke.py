@@ -155,6 +155,9 @@ def browser_test():
             expect(page.locator('#speedo')).not_to_be_visible()
             page.locator('[data-tab=settings]').click();expect(page.locator('#setForm')).to_be_visible();expect(page.locator('#set_cloudAI')).not_to_be_checked()
             expect(page.locator('#set_geminiKey')).to_have_attribute('type','password')
+            page.get_by_role('button',name='Bluetooth diagnostics').click()
+            expect(page.locator('#modal')).to_contain_text('Requires a Bluetooth-enabled signed Android APK')
+            page.locator('#modal [data-act=close]').first.click()
             page.evaluate("()=>__test.seedLearning()")
             expect(page.locator('#learnStatus')).to_contain_text('Calibrated')
             page.get_by_role('button',name='Reset range learning').click()
@@ -186,12 +189,18 @@ def browser_test():
             np.wait_for_timeout(1600)
             if np.locator('#modal').is_visible():
                 np.locator('#modal [data-act=close]').first.click()
+            # Mock the new wrapper's single native launcher, without needing a Bluetooth radio.
+            np.evaluate("window.__bleOpened=0; window.T30.openBluetooth=()=>{window.__bleOpened++}")
+            np.evaluate("document.querySelector('[data-act=bleDiag]').click()")
+            assert np.evaluate("window.__bleOpened") == 1
             # A future build is detected via raw GitHub when Pages still serves the previous manifest.
             next_build=cfg['build']+1
             next_html=source.replace(f'<meta name="rp-build" content="{cfg["build"]}">',f'<meta name="rp-build" content="{next_build}">',1)
             target.update(cfg={**cfg,'build':next_build,'sha256':hashlib.sha256(next_html.encode()).hexdigest()},html=next_html)
             np.evaluate("document.querySelector('#rideIdle [data-act=ride]').click()")
             np.wait_for_function("document.body.classList.contains('riding')")
+            np.evaluate("document.querySelector('[data-act=bleDiag]').click()")
+            assert np.evaluate("window.__bleOpened") == 1, "Bluetooth diagnostic launched during ride"
             np.evaluate("document.querySelector('[data-act=checkupd]').click()")
             np.wait_for_function("()=>JSON.parse(localStorage.getItem('rp.ota')||'null')?.build==="+str(next_build),timeout=40000)
             np.wait_for_timeout(9500)

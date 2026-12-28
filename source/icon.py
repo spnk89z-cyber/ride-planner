@@ -129,8 +129,9 @@ def legacy(px=192, bg=None, fg=None):
 
 
 if __name__ == '__main__':
-    import os
-    o = '/home/claude/rp/icons'; os.makedirs(o, exist_ok=True)
+    import argparse, os
+    from pathlib import Path
+    parser=argparse.ArgumentParser();parser.add_argument('--output', type=Path, default=Path(__file__).resolve().parent/'icons');o=parser.parse_args().output;os.makedirs(o, exist_ok=True)
     bg, fg, mono = background(), foreground(), foreground(mono=True)
     bg.save(f'{o}/ic_bg.png'); fg.save(f'{o}/ic_fg.png'); mono.save(f'{o}/ic_mono.png')
     legacy(192, bg, fg).save(f'{o}/ic_legacy.png')

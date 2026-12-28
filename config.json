@@ -1,6 +1,6 @@
 {
-  "build": 16,
-  "notes": "Live traffic colours (needs the app owner to add a free TomTom key).",
+  "build": 17,
+  "notes": "Safer range and station plans, private ride assistant, offline route recovery, installable web app, and secure update checks.",
   "apk": {
     "versionCode": 5,
     "url": "https://spnk89z-cyber.github.io/ride-planner/downloads/RidePlanner.apk",
@@ -10,5 +10,6 @@
   "announcement": "",
   "community": "community.json",
   "reviews": "reviews.json",
-  "trafficKey": ""
+  "trafficKey": "",
+  "sha256": "77157c7a9a0592707e1a4518c349f3923d22b0256390d1997a5b0ed8dd03a9e6"
 }

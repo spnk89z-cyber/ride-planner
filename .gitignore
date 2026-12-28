@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+source/build/out/
+source/icons/
+*.keystore
+*.jks
+*.p12
+.env
+.env.*
+test-results/
+playwright-report/

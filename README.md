@@ -1,38 +1,82 @@
 # Ride Planner
 
-A free ride-planning and navigation app for motorcycle and scooter riders: electric or petrol, any make. Live map, real road routes, charging or fuel stops planned from your bike's range, rest pitstops, weather, hills, turn-by-turn ride mode with voice, SOS, ride history and a free AI co-rider.
+A no-subscription motorcycle and scooter ride planner, supporting electric and petrol bikes. Plan road routes, range, charging or fuel stops, rest breaks, weather and hills; record your rides with GPS and voice guidance. Road, station and energy estimates are advisory.
 
-- **Android app:** https://spnk89z-cyber.github.io/ride-planner/download/ (download page with install steps)
-- **Use in a browser:** https://spnk89z-cyber.github.io/ride-planner/
+- **Use in browser / install web app:** https://spnk89z-cyber.github.io/ride-planner/
+- **Android APK:** https://spnk89z-cyber.github.io/ride-planner/download/
+- **Privacy:** https://spnk89z-cyber.github.io/ride-planner/privacy.html
 
-## How updates reach every rider
+## Build 17
 
-Each installed app checks `config.json` on this site when it starts. When `build` is higher than the build the rider has, the app downloads `app.html`, keeps it for offline use, and offers a one-tap restart. Nothing needs reinstalling.
+- Route confidence: distinguishes offline distance estimates, previously saved routes, unverified connectors and missing stations; warns when arrival and energy estimates are conditional.
+- Charger/fuel stop selection checks downstream reachability, avoids recently marked non-working stations, matches community/personal connector types, caps charging power to bike/station capability and keeps the configured reserve.
+- GPS mode no longer assumes the rider recharged simply by passing a planned stop. Enter the actual dashboard reading after charging or refuelling. Saved road geometry is used as a fallback if the road service is temporarily unavailable; straight-line estimates are not turn-by-turn navigation.
+- Private built-in trip assessment, optional ready desktop browser on-device LLM, optional self-hosted Ollama adapter and optional Gemini free-tier access. See [AI setup](ai-proxy/README.md). No cloud AI requests by default.
+- Installable web app and offline shell; export GPX and personal ride data. Groups require a sharing acknowledgement and validate incoming messages.
+- SHA-256 OTA integrity and matching build checks; portable unsigned Android wrapper build and automated tests.
 
-**To publish an update:**
+## Development
 
-1. Edit `app.html`. Near the top, raise the number in `<meta name="rp-build" content="3">`, for example to 4.
-2. In `config.json`, set `"build"` to the same number and write a short `"notes"` line riders will see.
-3. Commit. GitHub Pages publishes in about a minute, and riders get it on their next app start.
+Python 3.12 and Node.js 22+ are sufficient for the core checks. The web app is static, so no server infrastructure or package subscription is required.
 
-If the app breaks after an update, it automatically falls back to the version built into the APK after 3 failed starts.
+```sh
+python source/make_web.py
+python source/make_web.py --check
+node tests/core.mjs
+node tests/proxy.mjs
+python -m http.server 8000
+```
 
-**Other things you control from this repo:**
+Open http://localhost:8000/. The browser test suite mocks external services to avoid using API quotas:
 
-- `announcement` in `config.json`: a one-time message shown to every rider.
-- `community.json`: stations shown to every rider. In the app, open Chargers or Fuel → My stations → **Copy as JSON for GitHub**, then paste into this file.
-- `aiProxy` in `config.json`: see `ai-proxy/README.md`.
-- **New Android app version** (only needed for changes to the Android shell itself): upload a new APK to `downloads/` and raise `apk.versionCode`. Riders see a "New app version" button.
+```sh
+pip install playwright==1.55.0
+python -m playwright install chromium
+python tests/smoke.py
+```
 
-## Updates for riders
+The checked-in app is generated from `source/app.src.html` and `source/cities.js`. Keep the generated `index.html` and `app.html` identical. The build script reads `config.json` and computes the OTA checksum.
 
-- **App updates** (most changes): edit `app.html`, raise `rp-build` and `config.json` → `build` to the same number, commit. Riders' apps download it in the background and offer **Restart now**; it also applies on the next app start.
-- **Android app updates** (rare): replace `downloads/RidePlanner.apk` with a new APK signed with your key, and raise `apk.versionCode`. From app version 4, riders tap **Update app**, the APK downloads inside the app, and the install screen opens by itself; Android always asks the rider to tap Install once.
+## Publishing web and Android OTA updates
 
-## Rider feedback
+1. Edit **source/app.src.html** (not generated HTML).
+2. Increase `build` in `config.json`, and update `notes`.
+3. Run `python source/make_web.py` and the tests above.
+4. Commit the source, config and both generated pages together. Open a PR and wait for quality checks.
+5. Merge after verifying current Android OTA behavior and the web application. GitHub Pages publishes from the configured branch. Check that the deployed config matches the deployed `app.html` byte for byte.
 
-Riders tap **Settings → Request a feature / Report a problem**. Requests arrive as GitHub Issues on this repo, with app version, bike and recent error messages attached.
+The already-installed Android shell checks the update on startup and offers a restart. Build 17+ verifies content SHA-256 and the build number before staging future updates. Older shells/builds use their existing update mechanism for the first upgrade; SHA-256 integrity is **not** cryptographic publisher authentication independent of the repository. Never publish unsigned or unreviewed files. The browser/PWA refreshes the hosted page and caches its shell for offline startup.
 
-## Source
+**Do not increment** `apk.versionCode` unless a new signed and device-tested APK has actually been uploaded. Android always controls whether an installation is allowed.
 
-`source/` holds the editable app (`app.src.html`), the APK build tools (written in Python, no Android SDK needed) and the icon generator. The signing key is **not** in this repo; keep your copy private, because Android only installs updates signed with the same key.
+### Native Android wrapper
+
+The legacy wrapper uses a small Python DEX/resource builder. Produce an unsigned test artifact without any signing credentials or Android SDK:
+
+```sh
+python source/build/build.py --version-code 6 --version-name 6.0 --output /tmp/RidePlanner-unsigned.apk
+```
+
+This is a development artifact, not an installable release. For distribution, use the original release signing keystore (not tracked), Android SDK zipalign/apksigner, manual installation/upgrade tests on supported Android versions, and verification of the package and certificate. Keep the original package ID `com.t30.rideplanner` and increase version code beyond 5. Do not use a new signing key for existing users. Do not publish any keystore, password or credentials. The legacy WebView needs a full security and modern Android compatibility review before a new native release, including file-origin/JS bridge permissions and lifecycle/notification handling.
+
+## Free service limitations
+
+The app doesn't require a paid plan. Existing maps, routing, weather and station datasets are separate public services with quotas, uptime and usage policies; no SLA is promised. The road profile is generic driving, not a verified motorcycle-specific model. Live traffic is optional and requires the user's restricted TomTom key; do not put a billing-enabled or unrestricted key in public config. A shared public API key in a GitHub Pages app is visible to everyone.
+
+Use the built-in assistant for deterministic offline trip assessment. Browser foundation model availability depends on platform/hardware; the Android WebView falls back to the built-in assistant or owner-configured private Ollama server. Cloud Gemini is opt-in and can fail when free quotas run out. Use free-tier-only accounts with billing disabled; this repo cannot enforce any provider's billing arrangement.
+
+## Community and feedback
+
+- Edit `community.json` to add moderated shared stations. Validate coordinates, connector types, station source and status. No personal home addresses.
+- Review `reviews.json` contributions before publication. No secrets or identifying location data beyond the reviewed public station.
+- feedback from Settings opens a GitHub Issue; diagnostics are opt-in.
+- Announcements may be set in `config.json`.
+
+## Release acceptance checklist
+
+- [ ] Core and browser regression checks green
+- [ ] Verify local and deployed checksum, HTTPS, web startup and PWA install/offline launch
+- [ ] Sample real EV and petrol routes, waypoint order, unknown/missing/closed station warnings and GPS tracking
+- [ ] On Android: existing signed install accepts OTA and rolls back safely after failure
+- [ ] No billed APIs, signing secrets, rider data or public AI proxy token in repository
+- [ ] Confirm navigation prompts are usable without interacting while moving

@@ -1,0 +1,17 @@
+{
+  "id": "./",
+  "name": "Ride Planner",
+  "short_name": "Ride Planner",
+  "description": "Plan motorcycle and scooter rides, energy, rest stops and navigation.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#1f4fd8",
+  "icons": [{"src":"icon-512.png","sizes":"512x512","type":"image/png","purpose":"any"}],
+  "shortcuts": [
+    {"name":"Ride home","url":"./#sc=home"},
+    {"name":"Nearest station","url":"./#sc=charger"},
+    {"name":"Choose on map","url":"./#sc=choose"}
+  ]
+}

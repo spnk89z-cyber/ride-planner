@@ -1,0 +1,42 @@
+name: Ride Planner quality checks
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: quality-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check generated web build and integrity
+        run: python source/make_web.py --check
+      - name: Check JavaScript and core regression tests
+        run: |
+          node tests/core.mjs
+          node tests/proxy.mjs
+          node --check sw.js
+          node --input-type=module --check < ai-proxy/worker.js
+          python -m py_compile ai-proxy/ollama_proxy.py
+      - name: Build unsigned Android wrapper and check ZIP
+        run: |
+          python source/build/build.py --version-code 6 --version-name 6.0 --output /tmp/RidePlanner-unsigned.apk
+          python -m zipfile -t /tmp/RidePlanner-unsigned.apk
+      - name: Install headless browser test tools
+        run: |
+          pip install playwright==1.55.0
+          python -m playwright install --with-deps chromium
+      - name: Mobile browser regression tests (mocked providers)
+        run: python tests/smoke.py

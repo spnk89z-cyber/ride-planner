@@ -276,6 +276,10 @@ BR, IFL, CS = 'Landroid/content/BroadcastReceiver;', 'Landroid/content/IntentFil
 APKMIME = 'application/vnd.android.package-archive'
 
 bridge_update = Method(BRIDGE, 'update', 'V', [STR], PUB, 6, [
+    ('const-string', 'v0', s('https://spnk89z-cyber.github.io/ride-planner/downloads/RidePlanner.apk')),
+    ('invoke-virtual', ['v0', 'p1'], m(STR, 'equals', 'Z', OBJ)),
+    ('move-result', 'v1'),
+    ('if-eqz', 'v1', 'denied'),
     ('label', 'ts'),
     ('iget-object', 'v0', 'p0', F_ACT),
     ('const-string', 'v1', s('download')),
@@ -307,6 +311,8 @@ bridge_update = Method(BRIDGE, 'update', 'V', [STR], PUB, 6, [
     ('return-void',),
     ('label', 'h'),
     ('move-exception', 'v0'),
+    ('return-void',),
+    ('label', 'denied'),
     ('return-void',)], annotate=True, tries=('ts', 'te', 'h'))
 
 bridge_voice = Method(BRIDGE, 'voice', 'V', [STR], PUB, 4, [

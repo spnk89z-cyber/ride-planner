@@ -6,6 +6,13 @@ A no-subscription motorcycle and scooter ride planner, supporting electric and p
 - **Android APK:** https://spnk89z-cyber.github.io/ride-planner/download/
 - **Privacy:** https://spnk89z-cyber.github.io/ride-planner/privacy.html
 
+## Build 23
+
+- Ending navigation clears the route from the map, planner and saved copies; Open last route restores it. A planned route also has a Clear route button.
+- Settings shows everyday choices only. Bike figures come from the bike catalog, charging prices from each station's listing or `prices` in `config.json`, and all of them can be corrected under Fine-tuning. Service key fields appear only when a rider already saved one.
+- `trafficKey` in `config.json` turns on live traffic for every rider. It is public, so use only a free TomTom key restricted to this app with billing disabled.
+- "Use chargers with no plug listed" is switched off once on upgrade.
+
 ## Build 22
 
 - Charging stops now come from OpenStreetMap plus the open [EV Charge India dataset](https://github.com/reclaimchennai/india-ev-charging-dataset) (ODbL 1.0, compiled 1 December 2026), including Tata Power, Shell Recharge, Jio-bp, Statiq, HPCL, BPCL and Zeon. If one source is unreachable the other is still used.
@@ -13,6 +20,26 @@ A no-subscription motorcycle and scooter ride planner, supporting electric and p
 - Layers > Charging networks hides networks from the map and the stop planner. Personal and community stations are never hidden.
 - Stations with no published plug type are grey and excluded from planning unless "Use chargers with no plug listed" is on.
 - This is a snapshot, not live availability. Each station has a Check in Google Maps link.
+
+## Build 21: Ride Planner+ for Android, Bluetooth diagnostics, and backups
+
+- The original signing key is lost, so Android cannot update the old app. The new app is **Ride Planner+** (`com.t30.rideplanner.app`, native version 6), signed with a new owner-held key. It installs beside the old app (`com.t30.rideplanner`, version 5), so rides can be moved before anything is uninstalled.
+- **Not offered to riders yet.** The signed app is `downloads/RidePlanner-v6.apk`. After the owner has tried it on a real phone, copy it over `downloads/RidePlanner.apk`, set `apk.versionCode` to 6 in `config.json`, and add the move steps to `download/index.html`. Until then `RidePlanner.apk` stays the old app.
+- To move once it is offered: in the old app, open Settings → App → Move to the new app, install Ride Planner+, then tap Send my rides and choose Ride Planner+. Review and tap Restore. Builds 17 to 20 can send the same way with Settings → Export ride data. Uninstall the old app only after the rides show in Ride Planner+.
+- Settings → Privacy and data → Backup and restore saves a backup file and restores one. Restoring adds to existing data and does not duplicate rides. API keys, the emergency contact, assistant chat and offline maps are not included.
+- Settings → Connected vehicle → Bluetooth diagnostics. The optional native Android scanner discovers nearby BLE devices and shows device name, RSSI and connectability. Riders select their own parked motorcycle dashboard, inspect available GATT services and characteristic access flags, and explicitly read a selected readable characteristic.
+- Standard generic BLE battery values are identified only by the Battery Service and Battery Level UUIDs. They are **not** used as traction-battery SOC or speed data: the manufacturer's mapping and real-bike comparison must be verified first. Proprietary values remain unidentified.
+- The scanner runs only in the foreground, stops scanning after 10 seconds, and disconnects if the native screen is left. It performs no vehicle control, bond management, writes, notifications/descriptor subscriptions, firmware operations, key cloning or cloud requests. The remote key may be visible as a BLE advertisement if it uses BLE; do not connect to or read keyfobs or locks. Other RF technologies cannot be scanned by the phone's BLE radio.
+- The report contains selected service and characteristic UUIDs and properties, excluding device addresses, credentials and raw values. No data is uploaded automatically.
+- Compile with an Android SDK (platform 35, build-tools 35.0.0), JDK and Python:
+
+```sh
+bash source/build/compile_ble.sh /tmp/ble-native
+python source/build/build.py --version-code 6 --version-name 6.0 --ble-dex /tmp/ble-native/classes.dex --output /tmp/RidePlanner-Bluetooth-unsigned.apk
+python tests/ble_package.py /tmp/RidePlanner-Bluetooth-unsigned.apk
+```
+
+The wrapper targets SDK 29 and uses legacy Bluetooth permissions and foreground location permission. Bluetooth itself still needs testing on a physical phone and bike.
 
 ## Build 20
 
@@ -85,7 +112,14 @@ The legacy wrapper uses a small Python DEX/resource builder. Produce an unsigned
 python source/build/build.py --version-code 6 --version-name 6.0 --output /tmp/RidePlanner-unsigned.apk
 ```
 
-This is a development artifact, not an installable release. For distribution, use the original release signing keystore (not tracked), Android SDK zipalign/apksigner, manual installation/upgrade tests on supported Android versions, and verification of the package and certificate. Keep the original package ID `com.t30.rideplanner` and increase version code beyond 5. Do not use a new signing key for existing users. Do not publish any keystore, password or credentials. The legacy WebView needs a full security and modern Android compatibility review before a new native release, including file-origin/JS bridge permissions and lifecycle/notification handling.
+This is a development artifact, not an installable release. To release Ride Planner+, build with `--ble-dex` as above, raise the version code, then sign with the owner's keystore:
+
+```sh
+apksigner sign --ks ride-planner-release.p12 --ks-key-alias rideplanner --out downloads/RidePlanner-v6.apk /tmp/RidePlanner-Bluetooth-unsigned.apk
+apksigner verify --print-certs downloads/RidePlanner-v6.apk
+```
+
+The certificate SHA-256 must be `103a41478dedab5f53d05d32d2a06eab00074ca59c2d5caa9e2233bee0f37368`. Every later version needs this same key, so keep more than one private copy. Never commit the keystore or its password. `downloads/RidePlanner-v5.apk` is the final build of the old app, kept for its icons and the update tests. The legacy WebView still needs a full security review, including file-origin and JS bridge permissions.
 
 ## Free service limitations
 

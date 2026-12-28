@@ -1,6 +1,6 @@
 {
-  "build": 22,
-  "notes": "Charging networks along the route from the open EV Charge India dataset, with network filter, grey unverified-plug stations and a Google Maps check link.",
+  "build": 23,
+  "notes": "Ending navigation clears the route, shorter Settings with automatic values, and ride backup and restore.",
   "apk": {
     "versionCode": 5,
     "url": "https://spnk89z-cyber.github.io/ride-planner/downloads/RidePlanner.apk",
@@ -11,5 +11,10 @@
   "community": "community.json",
   "reviews": "reviews.json",
   "trafficKey": "",
-  "sha256": "3dd74227abb70e0073dd8c3e549de318639a1cff461c84e45844a535b493d2bb"
+  "sha256": "75cde80dc7c8c65587609c7673561704a00cd7143239ed5091447de5517d99fa",
+  "prices": {
+    "dcPrice": 21,
+    "acPrice": 18,
+    "fuelPrice": 105
+  }
 }

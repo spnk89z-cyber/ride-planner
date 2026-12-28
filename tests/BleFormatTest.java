@@ -15,9 +15,10 @@ public final class BleFormatTest {
         if(BleFormat.rapteeReadable(svc,prefix+"6",2)||BleFormat.rapteeReadable("5261a470-7465-4e48-b56f-726170300000",prefix+"5",2)||BleFormat.rapteeReadable(svc,null,2))throw new AssertionError("unsafe UUID");
         BleFormat.SampleStat stat=new BleFormat.SampleStat();
         stat.received(null);stat.received(new byte[0]);stat.received(new byte[]{1,2});stat.received(new byte[]{1,2});stat.received(new byte[]{1,3});
-        if(stat.count!=3||stat.errors!=2||stat.changes!=1||stat.lastLength!=2)throw new AssertionError("stats");
+        if(stat.count!=3||stat.errors!=1||stat.empty!=1||stat.changes!=1||stat.lastLength!=2)throw new AssertionError("stats");
         stat.failed(5);stat.clearRaw();stat.received(new byte[]{8});if(stat.changes!=1||stat.lastError!=5)throw new AssertionError("clear/failure");
         stat.received(new byte[513]);if(stat.lastLength!=513||stat.changes!=2)throw new AssertionError("bounded compare");
+        stat.received(new byte[0]);if(stat.empty!=2||stat.lastLength!=0||stat.errors!=2)throw new AssertionError("empty is not a transport failure");
         stat.clearRaw();
         System.out.println("BLE format, generic battery, Raptee read-only allowlist and sample checks passed");
     }

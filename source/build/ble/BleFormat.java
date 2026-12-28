@@ -18,10 +18,11 @@ final class BleFormat {
     // Bounded in-memory comparison; no raw data or digest is exported.
     static final class SampleStat {
         private byte[] previous;
-        int count,changes,lastLength=-1,errors;
+        int count,empty,changes,lastLength=-1,errors;
         int lastError=-1;
         void received(byte[] value){
-            if(value==null||value.length==0){failed(-1);return;}
+            if(value==null){failed(-1);return;}
+            if(value.length==0){empty++;clearRaw();lastLength=0;return;}
             byte[] bounded=Arrays.copyOf(value,Math.min(value.length,512));
             if(previous!=null&&(lastLength!=value.length||!Arrays.equals(previous,bounded)))changes++;
             if(previous!=null)Arrays.fill(previous,(byte)0);
@@ -30,7 +31,7 @@ final class BleFormat {
         }
         void failed(int error){errors++;lastError=error;}
         void clearRaw(){if(previous!=null){Arrays.fill(previous,(byte)0);previous=null;}}
-        String summary(){return count+" samples · "+changes+" changes · "+(lastLength<0?"length unknown":lastLength+" bytes")+(errors==0?"":" · "+errors+" failed (last code "+lastError+")");}
+        String summary(){return count+" non-empty · "+empty+" empty · "+changes+" changes · "+(lastLength<0?"length unknown":lastLength+" bytes (last)")+(errors==0?"":" · "+errors+" failed (last code "+lastError+")");}
     }
     static String properties(int flags) {
         StringBuilder out=new StringBuilder();

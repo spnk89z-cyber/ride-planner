@@ -9,7 +9,6 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.pm.PackageManager;
-import android.graphics.Color;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -283,7 +282,7 @@ public final class BleDiagnosticActivity extends Activity {
             if(!sampleBlocked.contains(c.getUuid().toString())){
                 if(issueRead(c,true))return;
                 sampleBlocked.add(c.getUuid().toString());
-                BleFormat.SampleStat stat=sampleStats.get(c.getUuid().toString());if(stat!=null)stat.failed(-2);renderSampleRows();
+                BleFormat.SampleStat stat=statFor(c);if(stat!=null)stat.failed(-2);renderSampleRows();
             }
         }
         stopSampling("No more readable attributes in this session.");
@@ -291,11 +290,21 @@ public final class BleDiagnosticActivity extends Activity {
     private void scheduleNext(){
         if(sampling&&!sampleTargets.isEmpty())ui.postDelayed(sampleTick,sampleIndex%sampleTargets.size()==0?CYCLE_GAP_MS:SAMPLE_GAP_MS);
     }
+    private BleFormat.SampleStat statFor(BluetoothGattCharacteristic c){
+        return BleFormat.rapteeReadable(c.getService().getUuid().toString(),c.getUuid().toString(),c.getProperties())?sampleStats.get(c.getUuid().toString()):null;
+    }
     private void read(BluetoothGattCharacteristic c){
-        if(!visible||gatt==null){message("Connect again to read.");return;}
-        if(sampling){message("Stop sampling before reading a single value.");return;}
-        if(pending!=null){message("Wait for the current read to finish.");return;}
-        if(!issueRead(c,false))message("Read not available.");
+        if(!visible||gatt==null){readNotice("Not connected","Connect again to read.");return;}
+        if(sampling){readNotice("Sampling in progress","Stop sampling before reading a single value.");return;}
+        if(pending!=null){readNotice("Read in progress","Wait for the current read to finish.");return;}
+        if(!issueRead(c,false)){
+            BleFormat.SampleStat stat=statFor(c);
+            if(stat!=null){stat.failed(-2);renderSampleRows();}
+            message("Read not available.");readNotice("Read not started","The Bluetooth stack did not accept the read. Reconnect and try once more.");
+        }else Toast.makeText(this,"Reading "+c.getUuid().toString().substring(30)+"…",Toast.LENGTH_SHORT).show();
+    }
+    private void readNotice(String title,String body){
+        if(visible&&!isFinishing())new AlertDialog.Builder(this).setTitle(title).setMessage(body).setPositiveButton("Done",null).show();
     }
     private boolean issueRead(BluetoothGattCharacteristic c,boolean sample){
         if(!visible||gatt==null||pending!=null||(c.getProperties()&BluetoothGattCharacteristic.PROPERTY_READ)==0)return false;
@@ -306,8 +315,11 @@ public final class BleDiagnosticActivity extends Activity {
             if(!sample)message("Reading selected attribute…");
             BluetoothGatt connection=gatt;
             readTimeout=()->{if(gatt==connection&&pending==c){
-                if(pendingSample){BleFormat.SampleStat stat=sampleStats.get(c.getUuid().toString());if(stat!=null)stat.failed(-3);renderSampleRows();}
+                boolean manual=!pendingSample;
+                BleFormat.SampleStat stat=statFor(c);
+                if(stat!=null){stat.failed(-3);renderSampleRows();}
                 disconnect();message("Read timed out. Reconnect to continue.");
+                if(manual)readNotice("Read timed out","No response within 7 seconds. Reconnect to continue.");
             }};ui.postDelayed(readTimeout,READ_MS);return true;
         }catch(RuntimeException e){pending=null;pendingSample=false;return false;}
     }
@@ -315,23 +327,35 @@ public final class BleDiagnosticActivity extends Activity {
         if(!visible||gatt!=g||pending!=c)return;
         boolean wasSample=pendingSample;
         pending=null;pendingSample=false;if(readTimeout!=null)ui.removeCallbacks(readTimeout);readTimeout=null;
+        BleFormat.SampleStat stat=statFor(c);
+        if(stat!=null){
+            if(code==BluetoothGatt.GATT_SUCCESS)stat.received(value);
+            else{stat.failed(code);if(wasSample)sampleBlocked.add(c.getUuid().toString());}
+            renderSampleRows();
+        }
         if(wasSample){
-            BleFormat.SampleStat stat=sampleStats.get(c.getUuid().toString());
-            if(stat!=null){if(code==BluetoothGatt.GATT_SUCCESS)stat.received(value);else{stat.failed(code);sampleBlocked.add(c.getUuid().toString());}}
             // Never retry in this session if access is restricted or not permitted.
             if(code==5||code==8||code==15){
                 renderSampleRows();stopSampling("Access restricted. No pairing or authorization requested.");return;
             }
             renderSampleRows();
             if(sampling){
-                int total=0;for(BleFormat.SampleStat st:sampleStats.values())total+=st.count;
-                sampleState.setText(total+" samples received. Undecoded; no bike readings assumed.");
+                int total=0,empty=0;for(BleFormat.SampleStat st:sampleStats.values()){total+=st.count;empty+=st.empty;}
+                sampleState.setText(total+" non-empty · "+empty+" empty responses. No bike readings assumed.");
                 scheduleNext();
             }else if(stat!=null)stat.clearRaw();
             return;
         }
+        if(stat!=null)stat.clearRaw();
         if(code!=BluetoothGatt.GATT_SUCCESS){message("Read unavailable ("+code+"). Secured data may require manufacturer access.");
-            new AlertDialog.Builder(this).setTitle("Read unavailable").setMessage("Status "+code+". No access changes attempted.").setPositiveButton("Done",null).show();return;}
+            readNotice("Read unavailable","Status "+code+". No access changes attempted.");return;}
+        if(value==null){message("Read completed without a payload.");readNotice("No payload returned",c.getUuid()+"\n\nAndroid did not provide a value. No vehicle reading available.");return;}
+        if(value.length==0){
+            message("Read completed · 0 bytes.");
+            String reason=(c.getProperties()&BluetoothGattCharacteristic.PROPERTY_NOTIFY)!=0?" This characteristic supports notifications, but this diagnostic does not subscribe.":"";
+            readNotice("Empty response",c.getUuid()+"\n\nRead succeeded, but returned 0 bytes."+reason+" No vehicle reading available.");
+            return;
+        }
         String text=BleFormat.hex(value);
         if(BleFormat.isBattery(c.getService().getUuid().toString(),c.getUuid().toString())){
             int battery=BleFormat.battery(value);

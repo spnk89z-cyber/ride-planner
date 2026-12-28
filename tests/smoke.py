@@ -14,7 +14,7 @@ def browser_test():
         live(x,adj=0){RIDE={along:x,adj};const result=estBat();RIDE=null;return result},
         setNote(id,state){notes[id]={s:state,t:Date.now()}},
         route(){return R},getPlan(){return PLAN},
-        seedLearning(){LEARN[bikeLabel()]={f:1.1,n:2};renderLearnStatus()},learned(){return learnRec()},getCloud(){return S.cloudAI},freeRide(){R=null;PLAN=null;S.start=80;S.limits=false;S.voice=false;S.group='';startRide()},rideState(){return {energy:RIDE.energyPct,dist:RIDE.dist,speed:RIDE.spd}},stale(){RIDE.speedAt=Date.now()-20000;renderSpeedometer()}
+        seedLearning(){LEARN[bikeLabel()]={f:1.1,n:2};renderLearnStatus()},learned(){return learnRec()},getCloud(){return S.cloudAI},getCrash(){return S.crash},setOffset(v){S.dashOffset=v;renderSpeedometer()},panel(){return SH.snap},trafficStatus,trafficTest(){const old=MA.m,ready=MA.ready,kind=MA.kind,tu=MA.tU;let before=null;MA.m={getSource:()=>null,getLayer:id=>id==="me-halo"?{}:null,addSource(){},addLayer(l,b){before=b}};MA.ready=true;MA.kind="gl";S.tkey="mock-key";trafficApply();trafficStatus("live");const label=$("trafficState").textContent;S.tkey="";MA.m=old;MA.ready=ready;MA.kind=kind;MA.tU=tu;trafficStatus("loading");return{before,label}},freeRide(){R=null;PLAN=null;S.start=80;S.limits=false;S.voice=false;S.group='';startRide()},rideState(){return {energy:RIDE.energyPct,dist:RIDE.dist,speed:RIDE.spd}},stale(){RIDE.speedAt=Date.now()-20000;renderSpeedometer()}
     };"""
     document = source.replace('window.__rpBooted=true;',hook+'\nwindow.__rpBooted=true;')
     with zipfile.ZipFile(ROOT/'downloads'/'RidePlanner.apk') as apk:
@@ -55,11 +55,19 @@ def browser_test():
                     return route.fulfill(headers={'access-control-allow-origin':'*'},json=forecast)
                 return route.abort()
             page.route('**/*',intercept)
-            page.add_init_script("""navigator.geolocation.watchPosition=()=>1;navigator.geolocation.clearWatch=()=>{};localStorage.setItem('rp.s', JSON.stringify({bike:{mk:'Raptee',md:'T30',t:'ev',kwh:5.4,kg:177,modes:[['Comfort',150,65],['Power',100,100],['Sprint',78,135]],con:[['ccs2',6.5],['socket',3.2]]},mode:'Comfort',voice:false,theme:'light'}));localStorage.setItem('rp.trip',JSON.stringify({stops:[{name:'',lat:null,lng:null},{name:'',lat:null,lng:null}]}))""")
+            page.add_init_script("""navigator.geolocation.watchPosition=()=>1;navigator.geolocation.clearWatch=()=>{};localStorage.setItem('rp.s', JSON.stringify({bike:{mk:'Raptee',md:'T30',t:'ev',kwh:5.4,kg:177,modes:[['Comfort',150,65],['Power',100,100],['Sprint',78,135]],con:[['ccs2',6.5],['socket',3.2]]},mode:'Comfort',voice:false,theme:'light',crash:true}));localStorage.setItem('rp.trip',JSON.stringify({stops:[{name:'',lat:null,lng:null},{name:'',lat:null,lng:null}]}))""")
             page.goto(f'http://127.0.0.1:{server.server_port}/test.html')
             page.wait_for_function('window.__rpBooted===true')
             assert page.title()=='Ride Planner'
             assert page.evaluate('window.__test.getCloud()') is False
+            assert page.evaluate('window.__test.getCrash()') is False
+            page.locator('[data-act=sheetclose]').click()
+            expect(page.locator('#sheetOpen')).to_be_visible()
+            assert page.evaluate("()=>__test.panel()==='closed'&&document.querySelector('#sheet').inert&&getComputedStyle(document.documentElement).getPropertyValue('--vis').trim()==='0px'")
+            page.locator('#sheetOpen').click()
+            assert page.evaluate("()=>!document.querySelector('#sheet').inert&&__test.panel()==='half'")
+            assert page.evaluate("()=>__test.trafficTest()")['before']=='me-halo'
+            expect(page.locator('#trafficState')).to_have_text('No live traffic · free key required')
             assert page.evaluate("""async()=>{try{await __test.aiCall([{role:'user',content:'test'}]);return false}catch(e){return true}}""")
             assert not any('pollinations' in url or 'generativelanguage' in url for url in external)
             assert page.evaluate("""()=>!__test.validPoint({lat:91,lng:10})&&!__test.cleanStops([{name:'X',lat:12,lng:80},{name:'Y',lat:0,lng:999}])""")
@@ -135,6 +143,12 @@ def browser_test():
             state=page.evaluate("()=>__test.rideState()")
             assert state['energy']<80 and state['dist']>0, state
             expect(page.locator('#mapEnergy')).to_contain_text('%')
+            page.evaluate("()=>__test.setOffset(3)")
+            expect(page.locator('#dashSpeed')).to_contain_text('57')
+            page.evaluate("()=>__test.onFix({timestamp:Date.now()+1000,coords:{latitude:12.00045,longitude:80,accuracy:5,speed:0,heading:0}})")
+            expect(page.locator('#spd')).to_have_text('0')
+            stopped=page.evaluate("()=>__test.rideState()")
+            assert stopped['dist']==state['dist'] and stopped['energy']==state['energy'], stopped
             page.evaluate("()=>__test.stale()")
             expect(page.locator('#spd')).to_have_text('–')
             page.evaluate("()=>__test.stopRide()")

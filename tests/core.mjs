@@ -14,12 +14,14 @@ const sections=[
  ['function sha256Fallback(bytes)','function updateCanApply()'],
  ['function grpCode()','function joinGroup(code)'],
  ['function speedReading(','function startRide()'],
+ ['function hazardTrace(','async function loadHazards('],
+ ['function crashImpactCandidate(','function crashGpsTick('],
  ['function browserAI(messages','async function aiCall(messages'],
  ['const WX_INTERVAL=','async function loadAmenities'],
  ['const WCODE=','function amenNear'] // asynchronous declaration fixed below
 ];
 sections[0][1]='/* ---------- bike catalog'; // includes city declaration; harmless in VM
-sections[7][0]='async function browserAI(messages';
+sections.find(x=>x[0]==='function browserAI(messages')[0]='async function browserAI(messages';
 const extract=(a,b)=>{const i=html.indexOf(a),j=html.indexOf(b,i+a.length);assert(i>=0&&j>i,`Cannot find ${a}`);return html.slice(i,j)};
 const base=vm.createContext({console,Date,Math,Number,TextEncoder,URL,Map,Uint8Array,crypto:webcrypto,setTimeout,clearTimeout,AbortController,
  BASE:'https://spnk89z-cyber.github.io/ride-planner/',R:null,PLAN:null,RIDE:null,STN:[],COMM:[],mine:[],notes:{},fav:{},stLoaded:true,SIG:[],SIGWAIT:20,
@@ -72,6 +74,24 @@ assert.equal(call("speedReading({lat:12,lng:80,acc:5,t:10000},null,15,10000).spe
 assert.equal(call("speedReading({lat:12,lng:80,acc:80,t:10000},null,15,10000).speed"),null);
 assert.equal(call("speedReading({lat:12,lng:80,acc:5,t:10000},null,15,30000).speed"),null);
 assert.equal(call("speedReading({lat:12,lng:80,acc:5,t:10000},null,0,10000).speed"),0);
+assert.equal(call("speedReading({lat:12.0002,lng:80,acc:5,t:10000},{lat:12,lng:80,acc:5,t:8000},0,10000).km"),0);
+assert.equal(call("speedReading({lat:12.0002,lng:80,acc:5,t:10000},{lat:12,lng:80,acc:5,t:8000},0,10000).speed"),0);
+assert.equal(call("dashboardComparison(7,3)"),7);
+assert.equal(call("dashboardComparison(54,3)"),57);
+assert.equal(call("dashboardComparison(0,3)"),0);
+assert.equal(call("dashboardComparison(null,3)"),null);
+assert.equal(call("hazardTrace([[12,80],[12.001,80],[12.001,80.001],[12.002,80.001]]).coords.length"),4);
+assert.equal(call("hazardTrace([[12,80],[12.001,80],[12.002,80]]).coords.length"),2);
+assert.equal(call("signalCandidate({type:'node',id:12,tags:{highway:'traffic_signals'}},{off:.04},new Set([12]))"),true);
+assert.equal(call("signalCandidate({type:'node',id:12,tags:{highway:'traffic_signals'}},{off:.04},new Set())"),false);
+assert.equal(call("signalCandidate({type:'node',id:12,tags:{highway:'crossing',crossing:'traffic_signals'}},{off:.01},new Set())"),false);
+assert.equal(call("mergeSignals([{lat:12,lng:80,along:1},{lat:12.0001,lng:80,along:1.01,exact:true},{lat:12.0006,lng:80,along:1.07}]).length"),2);
+assert.equal(call("crashImpactCandidate(2,10000,0,35,100,5000)"),null);
+assert.equal(call("crashImpactCandidate(9,10000,0,0,100,5000)"),null);
+assert.equal(call("crashImpactCandidate(9,10000,0,35,5000,5000)"),null);
+assert.equal(call("(()=>{let c=crashImpactCandidate(9,10000,0,35,100,5000);let x;for(let now=11000;now<=21000;now+=2000){x=crashConfirmFix(c,0,now,5,now);c=x.candidate}return x.alert})()"),true);
+assert.equal(call("(()=>{let c=crashImpactCandidate(9,10000,0,35,100,5000);return crashConfirmFix(c,35,16000,5,16000).candidate})()"),null);
+
 assert(call("speedReading({lat:12.0001,lng:80,acc:5,t:10000},{lat:12,lng:80,acc:5,t:8000},null,10000).speed")>0);
 assert(call("speedEnergy(10,90)>speedEnergy(10,45)"));
 assert.equal(call("speedEnergy(0,100)"),0);

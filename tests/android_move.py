@@ -95,11 +95,14 @@ def main():
     print('4. Save a backup file, wipe the app, restore from the file')
     wait('^Backup and restore$', 90, tap=True, scroll=True, above=1000); wait('^Save backup file$', tap=True)
     wait('(?i)^save$', tap=True)
-    for _ in range(20):
+    saved = None
+    for _ in range(20):  # Android creates an empty file first, then the app fills it
         path = adb('shell', 'find', '/sdcard/', '-name', 'ride-planner-backup-*.json', check=False).strip()
-        if path: break
+        try: saved = json.loads(adb('exec-out', 'cat', path)) if path else None
+        except json.JSONDecodeError: pass
+        if saved: break
         time.sleep(1)
-    saved = json.loads(adb('exec-out', 'cat', path)); assert len(saved['rides']) == COUNT, 'Backup file is incomplete'
+    assert saved and len(saved['rides']) == COUNT, 'Backup file is missing or incomplete'
     print('ok: saved', path)
     adb('shell', 'pm', 'clear', NEW); [adb('shell', 'pm', 'grant', NEW, f'android.permission.ACCESS_{p}_LOCATION') for p in ('FINE', 'COARSE')]
     adb(*launch); wait('^Restore a backup instead$', tap=True); wait('^Restore from a file$', tap=True)

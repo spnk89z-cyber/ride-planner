@@ -1,10 +1,10 @@
 {
   "build": 21,
-  "notes": "Back up and restore rides, and move to the new Bluetooth-ready Android app, Ride Planner+.",
+  "notes": "Back up and restore rides. Prepares for the new Bluetooth-ready Android app.",
   "apk": {
-    "versionCode": 6,
+    "versionCode": 5,
     "url": "https://spnk89z-cyber.github.io/ride-planner/downloads/RidePlanner.apk",
-    "notes": "Adds Bluetooth diagnostics. Your rides stay here until you move them."
+    "notes": "Adds voice search and home screen shortcuts (long-press the app icon)."
   },
   "aiProxy": "",
   "announcement": "",

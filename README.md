@@ -9,7 +9,8 @@ A no-subscription motorcycle and scooter ride planner, supporting electric and p
 ## Build 21: Ride Planner+ for Android, Bluetooth diagnostics, and backups
 
 - The original signing key is lost, so Android cannot update the old app. The new app is **Ride Planner+** (`com.t30.rideplanner.app`, native version 6), signed with a new owner-held key. It installs beside the old app (`com.t30.rideplanner`, version 5), so rides can be moved before anything is uninstalled.
-- To move: in the old app, open Settings → App → Move to the new app, install Ride Planner+, then tap Send my rides and choose Ride Planner+. Review and tap Restore. Builds 17 to 20 can send the same way with Settings → Export ride data. Uninstall the old app only after the rides show in Ride Planner+.
+- **Not offered to riders yet.** The signed app is `downloads/RidePlanner-v6.apk`. After the owner has tried it on a real phone, copy it over `downloads/RidePlanner.apk`, set `apk.versionCode` to 6 in `config.json`, and add the move steps to `download/index.html`. Until then `RidePlanner.apk` stays the old app.
+- To move once it is offered: in the old app, open Settings → App → Move to the new app, install Ride Planner+, then tap Send my rides and choose Ride Planner+. Review and tap Restore. Builds 17 to 20 can send the same way with Settings → Export ride data. Uninstall the old app only after the rides show in Ride Planner+.
 - Settings → Privacy and data → Backup and restore saves a backup file and restores one. Restoring adds to existing data and does not duplicate rides. API keys, the emergency contact, assistant chat and offline maps are not included.
 - Settings → Connected vehicle → Bluetooth diagnostics. The optional native Android scanner discovers nearby BLE devices and shows device name, RSSI and connectability. Riders select their own parked motorcycle dashboard, inspect available GATT services and characteristic access flags, and explicitly read a selected readable characteristic.
 - Standard generic BLE battery values are identified only by the Battery Service and Battery Level UUIDs. They are **not** used as traction-battery SOC or speed data: the manufacturer's mapping and real-bike comparison must be verified first. Proprietary values remain unidentified.
@@ -99,8 +100,8 @@ python source/build/build.py --version-code 6 --version-name 6.0 --output /tmp/R
 This is a development artifact, not an installable release. To release Ride Planner+, build with `--ble-dex` as above, raise the version code, then sign with the owner's keystore:
 
 ```sh
-apksigner sign --ks ride-planner-release.p12 --ks-key-alias rideplanner --out downloads/RidePlanner.apk /tmp/RidePlanner-Bluetooth-unsigned.apk
-apksigner verify --print-certs downloads/RidePlanner.apk
+apksigner sign --ks ride-planner-release.p12 --ks-key-alias rideplanner --out downloads/RidePlanner-v6.apk /tmp/RidePlanner-Bluetooth-unsigned.apk
+apksigner verify --print-certs downloads/RidePlanner-v6.apk
 ```
 
 The certificate SHA-256 must be `103a41478dedab5f53d05d32d2a06eab00074ca59c2d5caa9e2233bee0f37368`. Every later version needs this same key, so keep more than one private copy. Never commit the keystore or its password. `downloads/RidePlanner-v5.apk` is the final build of the old app, kept for its icons and the update tests. The legacy WebView still needs a full security review, including file-origin and JS bridge permissions.

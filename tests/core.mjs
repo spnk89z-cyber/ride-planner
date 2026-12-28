@@ -8,6 +8,8 @@ const html=fs.readFileSync(new URL('../app.html',import.meta.url),'utf8');
 const cfg=JSON.parse(fs.readFileSync(new URL('../config.json',import.meta.url),'utf8'));
 const sections=[
  ['const validPoint=','/* ---------- bike catalog'],
+ ['const cleanNum=','function backupData()'],
+ ['function readBackup(text)','const nowData='],
  ['function compat(c)','const stSearch='],
  ['function serverPrice(k)','function replan()'],
  ['function liveBatteryAt(x)','function passedStops()'],
@@ -118,4 +120,14 @@ const index=JSON.parse(fs.readFileSync(new URL('../stations/index.json',import.m
 for(const k of index.tiles){base.tile=JSON.parse(fs.readFileSync(new URL(`../stations/${k}.json`,import.meta.url),'utf8'));const n=call('cleanTile(tile).length');assert.equal(n,base.tile.s.length,k);rows+=n}
 assert.equal(rows,index.count);
 base.RIDE={energyPct:42,along:1000,adj:0};assert.equal(call('estBat()'),42);
-console.log('Production planning, data validation, safe links, group code, OTA integrity, and AI fallback checks passed.');
+// Backups come from files and other apps, so every field is untrusted.
+base.DEF={range:'',lang:'en',voice:true,rider:80,geminiKey:'',localAIUrl:'',sos:'',crash:false,bike:null};
+base.IN=JSON.stringify({format:'ride-planner-export',version:2,rides:[{date:1766900000000,km:'<img src=x onerror=1>'},{date:1766900000000,km:12.5,max:'<b>',from:5},null],
+ bike:{mk:'<b>Raptee',md:'T30',t:'ev',kwh:5.4,kg:177,modes:[['Comfort',150,65]],con:[['bad',1],['ccs2',6.5]]},settings:{lang:'"><script>',voice:'yes',rider:83,geminiKey:'k',localAIUrl:'https://evil.example',sos:'1',crash:true},favourites:JSON.parse('{"__proto__":{"x":1},"n1":1}')});
+const back=JSON.parse(call("JSON.stringify(readBackup(IN))"));
+assert.equal(back.rides.length,1);assert.equal(back.skipped,2);assert.equal(back.rides[0].max,0);assert.equal(back.rides[0].from,'');
+assert.equal(back.bike.mk,'bRaptee');assert.deepEqual(back.bike.con,[['ccs2',6.5]]);
+assert.deepEqual(back.settings,{rider:83});assert.deepEqual(back.fav,{n1:1});
+for(const bad of ["'{}'","'x'","'{\"format\":\"ride-planner-export\",\"version\":3}'"])assert.throws(()=>call(`readBackup(${bad})`));
+assert.equal(call("(()=>{const b=readBackup(IN),n={rides:[{date:1,km:1}],saved:[],places:[],mine:[],recent:[],cams:[],fav:{},notes:{},learned:{}};const m=mergeBackup(n,b);return mergeBackup({...n,rides:m.rides},b).rides.length})()"),2);
+console.log('Production planning, backup, data validation, safe links, group code, OTA integrity, and AI fallback checks passed.');

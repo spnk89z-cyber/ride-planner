@@ -21,6 +21,13 @@ A no-subscription motorcycle and scooter ride planner, supporting electric and p
 - Stations with no published plug type are grey and excluded from planning unless "Use chargers with no plug listed" is on.
 - This is a snapshot, not live availability. Each station has a Check in Google Maps link.
 
+## Native 7 candidate — parked Raptee data sampling (not shipped)
+
+- A physical Raptee T30 BLE inventory exposed five read-capable attributes in the proprietary service `5261a470-7465-4e48-b56f-726170100000` (suffixes 100001–100005). Standard Battery Service 180F was not present. These attributes have no verified telemetry mapping.
+- The diagnostics screen hides the surrounding device list after connection, brings the sample controls to the top and offers a direct read button for every allowlisted attribute. A 45-second foreground-only sample records successful reads, changes, lengths and failures; it stops when disconnected, when access is restricted or when the screen is left. Raw values never appear in clipboard reports. Single-value reads are displayed locally for owner validation.
+- No characteristic writes, descriptor subscriptions, pairing requests, keyfob access or vehicle control. No battery, range, speed or odometer decoding until manufacturer documentation or repeatable ground-truth measurements support it.
+- Web build and signed native v6 download are unchanged. Native v7 requires a real-device test and the existing Ride Planner+ release certificate before any rider-facing update.
+
 ## Build 21: Ride Planner+ for Android, Bluetooth diagnostics, and backups
 
 - The original signing key is lost, so Android cannot update the old app. The new app is **Ride Planner+** (`com.t30.rideplanner.app`, native version 6), signed with a new owner-held key. It installs beside the old app (`com.t30.rideplanner`, version 5), so rides can be moved before anything is uninstalled.

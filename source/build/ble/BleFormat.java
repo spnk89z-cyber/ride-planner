@@ -1,9 +1,37 @@
 package com.t30.rideplanner;
 
 import java.util.Locale;
+import java.util.Arrays;
 
 /** Pure helpers for displaying untrusted, bounded diagnostics. */
 final class BleFormat {
+
+    // The owner's service inventory confirms these are read-only or read/notify.
+    // Unknown meanings: never infer speed, SOC, range, or odometer from these bytes.
+    static final String RAPTEE_SERVICE="5261a470-7465-4e48-b56f-726170100000";
+    static boolean rapteeReadable(String service,String characteristic,int flags){
+        if(!RAPTEE_SERVICE.equalsIgnoreCase(service)||characteristic==null)return false;
+        if((flags&2)==0||(flags&(4|8|64))!=0)return false;
+        for(int i=1;i<=5;i++)if(("5261a470-7465-4e48-b56f-72617010000"+i).equalsIgnoreCase(characteristic))return true;
+        return false;
+    }
+    // Bounded in-memory comparison; no raw data or digest is exported.
+    static final class SampleStat {
+        private byte[] previous;
+        int count,changes,lastLength=-1,errors;
+        int lastError=-1;
+        void received(byte[] value){
+            if(value==null||value.length==0){failed(-1);return;}
+            byte[] bounded=Arrays.copyOf(value,Math.min(value.length,512));
+            if(previous!=null&&(lastLength!=value.length||!Arrays.equals(previous,bounded)))changes++;
+            if(previous!=null)Arrays.fill(previous,(byte)0);
+            previous=bounded;lastLength=value.length;
+            count++;
+        }
+        void failed(int error){errors++;lastError=error;}
+        void clearRaw(){if(previous!=null){Arrays.fill(previous,(byte)0);previous=null;}}
+        String summary(){return count+" samples · "+changes+" changes · "+(lastLength<0?"length unknown":lastLength+" bytes")+(errors==0?"":" · "+errors+" failed (last code "+lastError+")");}
+    }
     static String properties(int flags) {
         StringBuilder out=new StringBuilder();
         if((flags&2)!=0)out.append("read ");

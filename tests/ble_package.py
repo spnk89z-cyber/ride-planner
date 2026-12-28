@@ -5,6 +5,7 @@ import hashlib
 import zlib
 import struct
 
+version = int(sys.argv[2]) if len(sys.argv) > 2 else 6
 with zipfile.ZipFile(sys.argv[1]) as z:
     html = z.read("assets/index.html")
     manifest = z.read("AndroidManifest.xml")
@@ -22,5 +23,8 @@ with zipfile.ZipFile(sys.argv[1]) as z:
         assert method in scanner, method
     for forbidden in (b"writeCharacteristic", b"writeDescriptor", b"createBond", b"setCharacteristicNotification", b"BluetoothGattServer", b"java/net/", b"android/telephony/SmsManager"):
         assert forbidden not in scanner, forbidden
-    assert b'window.NATIVE_VC=6;' in html and b'Bluetooth diagnostics' in html
+    assert f'window.NATIVE_VC={version};'.encode() in html and b'Bluetooth diagnostics' in html
+    if version >= 7:
+        for marker in (b'rapteeReadable', b'SampleStat', b'Start 45-second sample'):
+            assert marker in scanner, marker
 print("Bluetooth candidate package, permissions, native launcher and read-only API checks passed.")

@@ -49,6 +49,10 @@ jobs:
           python tests/ble_package.py /tmp/RidePlanner-Bluetooth-unsigned.apk
           "$SDK/build-tools/35.0.0/aapt" dump xmltree /tmp/RidePlanner-Bluetooth-unsigned.apk AndroidManifest.xml > /tmp/ble-manifest.txt
           cat /tmp/ble-manifest.txt
+          # Validate the next native candidate without replacing the signed release.
+          python source/build/build.py --version-code 7 --version-name 7.0 --ble-dex /tmp/ble-native/classes.dex --output /tmp/RidePlanner-v7-unsigned.apk
+          python -m zipfile -t /tmp/RidePlanner-v7-unsigned.apk
+          python tests/ble_package.py /tmp/RidePlanner-v7-unsigned.apk 7
       - name: Install headless browser test tools
         run: |
           pip install playwright==1.55.0

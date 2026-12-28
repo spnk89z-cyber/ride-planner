@@ -36,13 +36,15 @@ def wait(pattern, seconds=60, tap=False, scroll=False):
         seen = nodes()
         for text, x, y, shown in seen:
             if shown and re.search(pattern, text):
+                if tap and scroll and (text, x, y, shown) not in nodes(): break  # still moving
                 if tap: adb('shell', 'input', 'tap', x, y)
-                print('ok:', 'tapped' if tap else 'saw', repr(text[:80]), flush=True)
+                print('ok:', 'tapped' if tap else 'saw', repr(text[:80]), (x, y), flush=True)
                 return text
         if any(re.search(r"isn't responding", s[0]) for s in seen): wait(r'^Wait$', 5, tap=True)
         if scroll: adb('shell', 'input', 'swipe', 360, 1000, 360, 500, 300)
         time.sleep(1)
-    print(adb('logcat', '-d', '-t', '150', check=False))
+    log = adb('logcat', '-d', check=False).splitlines()
+    print('\n'.join(l[:300] for l in log if re.search(r'rideplanner|AndroidRuntime: (FATAL|\s+at|java)|TransactionTooLarge|Background activity', l))[-12000:])
     raise SystemExit(f'Not found: {pattern}\nOn screen: {[s[0][:80] for s in seen if s[0]]}')
 
 def seeded_old_app(source, folder):

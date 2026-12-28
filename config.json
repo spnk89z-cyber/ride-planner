@@ -1,17 +1,17 @@
 {
   "build": 23,
-  "notes": "Ending navigation clears the route, shorter Settings, and ride backup and restore. Adds the new Bluetooth-ready Android app, Ride Planner+.",
+  "notes": "Ending navigation clears the route, shorter Settings with automatic values, and ride backup and restore.",
   "apk": {
-    "versionCode": 6,
+    "versionCode": 5,
     "url": "https://spnk89z-cyber.github.io/ride-planner/downloads/RidePlanner.apk",
-    "notes": "Adds Bluetooth diagnostics. Your rides stay here until you move them."
+    "notes": "Adds voice search and home screen shortcuts (long-press the app icon)."
   },
   "aiProxy": "",
   "announcement": "",
   "community": "community.json",
   "reviews": "reviews.json",
   "trafficKey": "",
-  "sha256": "4463dce8c791a0a58428b7de78103ce415d144ac2c94de320bac6637204082f7",
+  "sha256": "4ff76979bf98e9a50857cb78ec2087c81d81164fbd32b27bb8d53d5b24c7db1c",
   "prices": {
     "dcPrice": 21,
     "acPrice": 18,

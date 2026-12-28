@@ -43,7 +43,7 @@ def wait(pattern, seconds=60, tap=False, scroll=False):
         if scroll: adb('shell', 'input', 'swipe', 360, 1000, 360, 500, 300)
         time.sleep(1)
     print(adb('logcat', '-d', '-t', '150', check=False))
-    raise SystemExit(f'Not found: {pattern}\nOn screen: {[s[0] for s in seen if s[0]]}')
+    raise SystemExit(f'Not found: {pattern}\nOn screen: {[s[0][:80] for s in seen if s[0]]}')
 
 def seeded_old_app(source, folder):
     rides = [dict(RIDES[0], id=1766900000000 + i, date=1766900000000 - i * 86400000, to='Kanchipuram bus stand') for i in range(COUNT)]
@@ -71,7 +71,8 @@ def main():
 
     print('1. Old app shares its rides; the new app offers to restore them')
     adb('shell', 'am', 'start', '-n', f'{OLD}/{OLD}.MainActivity')
-    wait(r'^Ride Planner\+$', 90, tap=True, scroll=False)
+    wait('^Sharing text$|^Share$|^Copy$', 90)
+    wait(r'^Ride Planner\+$', tap=True, scroll=True)  # below the suggested apps
     wait('Restore this backup'); wait(f'^{COUNT} new rides will be added'); wait('^Restore$', tap=True)
     wait('^Ride history$'); wait(f'^{COUNT}$')
 

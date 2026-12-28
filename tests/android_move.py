@@ -30,12 +30,12 @@ def nodes():
         found.append((n.get('text') or n.get('content-desc') or '', (x1 + x2) // 2, (y1 + y2) // 2, x2 > x1 and y2 > y1))
     return found
 
-def wait(pattern, seconds=60, tap=False, scroll=False):
+def wait(pattern, seconds=60, tap=False, scroll=False, above=9999):
     end = time.time() + seconds; seen = []
     while time.time() < end:
         seen = nodes()
         for text, x, y, shown in seen:
-            if shown and re.search(pattern, text):
+            if shown and y < above and re.search(pattern, text):
                 if tap and scroll and (text, x, y, shown) not in nodes(): break  # still moving
                 if tap: adb('shell', 'input', 'tap', x, y)
                 print('ok:', 'tapped' if tap else 'saw', repr(text[:80]), (x, y), flush=True)
@@ -87,13 +87,13 @@ def main():
     assert f'package:{OLD}\n' in adb('shell', 'pm', 'list', 'packages')
 
     print('3. Bluetooth screen opens and scanning does not crash')
-    wait('^Settings$', tap=True); wait('^Bluetooth diagnostics$', tap=True, scroll=True)
+    wait('^Settings$', tap=True); wait('^Bluetooth diagnostics$', tap=True, scroll=True, above=1000)  # clear of the tab bar
     wait('^Connected vehicle$'); wait('^Scan nearby devices$', tap=True)
     wait('Scanning|Scan complete|No BLE devices|does not support BLE|Turn on Bluetooth|unavailable|could not start', 30)
     adb('shell', 'input', 'keyevent', 'BACK')
 
     print('4. Save a backup file, wipe the app, restore from the file')
-    wait('^Backup and restore$', 90, tap=True, scroll=True); wait('^Save backup file$', tap=True)
+    wait('^Backup and restore$', 90, tap=True, scroll=True, above=1000); wait('^Save backup file$', tap=True)
     wait('(?i)^save$', tap=True)
     for _ in range(20):
         path = adb('shell', 'find', '/sdcard/', '-name', 'ride-planner-backup-*.json', check=False).strip()

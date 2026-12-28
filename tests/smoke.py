@@ -164,6 +164,21 @@ def browser_test():
             assert page.evaluate("()=>__test.learned()") is None
             expect(page.locator('#learnStatus')).to_contain_text('dashboard')
             assert not errors, errors
+            # Test the native launcher in a separate fixture where the bridge is
+            # present before the web bundle boots, just like in the APK.
+            dp=context.new_page()
+            dp.route('**/*',intercept)
+            dp.add_init_script("""window.__bleOpened=0;window.T30={openBluetooth(){window.__bleOpened++}};navigator.geolocation.watchPosition=()=>1;navigator.geolocation.clearWatch=()=>{};navigator.geolocation.getCurrentPosition=()=>{}""")
+            dp.goto(f'http://127.0.0.1:{server.server_port}/test.html')
+            dp.wait_for_function('window.__rpBooted===true')
+            dp.locator('[data-tab=settings]').click()
+            dp.get_by_role('button',name='Bluetooth diagnostics').click()
+            assert dp.evaluate("window.__bleOpened")==1, 'Native diagnostic launcher did not run'
+            dp.evaluate("()=>__test.freeRide()")
+            dp.evaluate("document.querySelector('[data-act=bleDiag]').click()")
+            assert dp.evaluate("window.__bleOpened")==1, 'Bluetooth diagnostic launched during ride'
+            expect(dp.locator('#toast')).to_contain_text('Stop the ride')
+            dp.close()
             # Real legacy embedded HTML from the existing signed APK, with a mocked native bridge.
             native=browser.new_context(viewport={'width':390,'height':844},service_workers='block')
             np=native.new_page();target={'cfg':cfg,'html':source}
@@ -189,18 +204,12 @@ def browser_test():
             np.wait_for_timeout(1600)
             if np.locator('#modal').is_visible():
                 np.locator('#modal [data-act=close]').first.click()
-            # Mock the new wrapper's single native launcher, without needing a Bluetooth radio.
-            np.evaluate("window.__bleOpened=0; window.T30.openBluetooth=()=>{window.__bleOpened++}")
-            np.evaluate("document.querySelector('[data-act=bleDiag]').click()")
-            assert np.evaluate("window.__bleOpened") == 1
             # A future build is detected via raw GitHub when Pages still serves the previous manifest.
             next_build=cfg['build']+1
             next_html=source.replace(f'<meta name="rp-build" content="{cfg["build"]}">',f'<meta name="rp-build" content="{next_build}">',1)
             target.update(cfg={**cfg,'build':next_build,'sha256':hashlib.sha256(next_html.encode()).hexdigest()},html=next_html)
             np.evaluate("document.querySelector('#rideIdle [data-act=ride]').click()")
             np.wait_for_function("document.body.classList.contains('riding')")
-            np.evaluate("document.querySelector('[data-act=bleDiag]').click()")
-            assert np.evaluate("window.__bleOpened") == 1, "Bluetooth diagnostic launched during ride"
             np.evaluate("document.querySelector('[data-act=checkupd]').click()")
             np.wait_for_function("()=>JSON.parse(localStorage.getItem('rp.ota')||'null')?.build==="+str(next_build),timeout=40000)
             np.wait_for_timeout(9500)

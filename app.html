@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="rp-build" content="19">
+<meta name="rp-build" content="20">
 <script>window.NATIVE_VC=window.NATIVE_VC||null;window.__rpSkip=0;(function(){var B=+((document.querySelector('meta[name=rp-build]')||{}).content||0);try{var o=JSON.parse(localStorage.getItem('rp.ota')||'null');if(window.NATIVE_VC&&o&&o.build>B&&o.html){o.tries=(o.tries||0)+1;if(!o.ok&&o.tries>3){localStorage.removeItem('rp.ota');return}localStorage.setItem('rp.ota',JSON.stringify(o));window.__rpSkip=1;setTimeout(function(){document.open();document.write(o.html);document.close()},0)}}catch(e){}})()</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="rp-app" content="RIDE_PLANNER_APP">
@@ -100,7 +100,7 @@ body.riding .chips{display:none}
  <div class="sty" id="styBtns"></div>
  <label>Stations on map<input type="checkbox" id="lyCh"></label>
  <label>Rest stops on map<input type="checkbox" id="lyRs"></label>
- <label>Cameras and crossings<input type="checkbox" id="lyHz"></label><label>Live traffic<input type="checkbox" id="lyTr"></label>
+ <label>Cameras and crossings<input type="checkbox" id="lyHz"></label><label>Live traffic<input type="checkbox" id="lyTr"></label><div id="trafficState" style="font-size:12px;color:var(--mut);padding:6px 0" role="status"></div><button class="btn w" id="trafficSetup" data-act="trafficsetup" hidden>Set up free traffic</button>
  <label>3D tilt while riding<input type="checkbox" id="lyTilt"></label>
 </div>
 
@@ -127,13 +127,13 @@ body.riding #nav{z-index:31;padding-right:112px;min-height:100px}
 #banner .btn{flex:none}
 </style>
 <div id="nav" hidden></div>
-<div id="speedo" hidden role="group" aria-label="Live GPS speed and estimated energy"><div><b id="spd">–</b><small>km/h</small><span id="speedSource">Waiting for GPS</span><button type="button" id="mapEnergy" data-act="setbat" aria-label="Update dashboard battery or fuel">–%</button><span id="mapRange">Range estimate</span></div></div>
+<div id="speedo" hidden role="group" aria-label="Live GPS speed and estimated energy"><div><b id="spd">–</b><small>km/h</small><span id="speedSource">Waiting for GPS</span><span id="dashSpeed" class="mut" style="font-size:10px;line-height:1.15" hidden></span><button type="button" id="mapEnergy" data-act="setbat" aria-label="Update dashboard battery or fuel">–%</button><span id="mapRange">Range estimate</span></div></div>
 <button class="btn p s" id="recenter" data-act="recenter" hidden>Re-centre</button>
 <div id="banner" hidden></div>
 
 <style>
 #sheet{position:fixed;left:0;right:0;bottom:var(--tabs);z-index:20;background:var(--sheet);border-radius:26px 26px 0 0;box-shadow:0 -10px 34px rgba(13,21,38,.18);display:flex;flex-direction:column;will-change:transform}
-.grab{flex:none;padding:10px 0 6px;display:grid;place-items:center;touch-action:none;cursor:grab}
+#sheet[inert]{box-shadow:none;pointer-events:none}.grab{flex:none;height:40px;position:relative;display:grid;place-items:center;touch-action:none;cursor:grab}.grab .panelClose{position:absolute;right:10px;top:2px;width:38px;height:36px;display:grid;place-items:center;color:var(--mut);border-radius:10px}.grab .panelClose svg{width:19px;height:19px}#sheetOpen{position:fixed;bottom:calc(var(--tabs) + 12px);left:50%;transform:translateX(-50%);z-index:20;box-shadow:var(--shadow);min-height:44px;background:var(--sheet);max-width:calc(100% - 24px)}
 .grab i{width:42px;height:5px;border-radius:3px;background:var(--line2)}
 #sb{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:0 16px 28px}
 .tabs{position:fixed;left:0;right:0;bottom:0;height:var(--tabs);z-index:30;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:var(--sheet);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
@@ -151,7 +151,8 @@ body.riding #nav{z-index:31;padding-right:112px;min-height:100px}
 </style>
 <div id="chooser" hidden><div id="chTop"><b id="chTitle">Move the map to the spot</b><small id="chWhere"></small></div><div id="chPin"><svg viewBox="0 0 24 24" width="44" height="44"><path d="M12 22s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12z" fill="#e5484d" stroke="#fff" stroke-width="1.5"/><circle cx="12" cy="10" r="2.6" fill="#fff"/></svg></div><div id="chBar"><button class="btn" data-act="chcancel">Cancel</button><button class="btn p" id="chOk" data-act="chok">Set destination</button></div></div>
 <style>#chooser{position:fixed;inset:0;z-index:60;pointer-events:none}#chTop,#chBar{pointer-events:auto;position:absolute;left:12px;right:12px;background:var(--card,#fff);color:var(--ink,#111);border-radius:16px;box-shadow:0 6px 24px rgba(0,0,0,.25);padding:12px 14px}#chTop{top:calc(12px + env(safe-area-inset-top));display:grid;gap:2px}#chTop small{opacity:.7;font-size:13px}#chBar{bottom:calc(16px + env(safe-area-inset-bottom));display:flex;gap:10px}#chBar .btn{flex:1}#chPin{position:fixed;transform:translate(-50%,-100%);filter:drop-shadow(0 3px 4px rgba(0,0,0,.35))}#chPin:after{content:"";position:absolute;left:50%;bottom:-3px;width:8px;height:4px;margin-left:-4px;border-radius:50%;background:rgba(0,0,0,.35)}</style>
-<section id="sheet"><div class="grab" id="grab"><i></i></div><div id="sb">
+<button class="btn" id="sheetOpen" data-act="sheetopen" aria-controls="sheet" aria-expanded="false" hidden><svg class="i" viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></svg><span id="sheetOpenLabel">Route details</span></button>
+<section id="sheet"><div class="grab" id="grab"><i></i><button type="button" class="panelClose" data-act="sheetclose" aria-label="Close panel and show full map" title="Show full map"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><div id="sb">
 
 <style>
 .stops{background:var(--card);border-radius:var(--r);padding:6px 6px 6px 0;position:relative}
@@ -444,10 +445,12 @@ const BIKES=[
  P('Jawa','42',14,33,182),P('Yezdi','Adventure',15.5,30,187)];
 const EST={'Ola S1 Pro (4 kWh)':'Sports and Hyper ranges estimated','Ola Roadster X (4.5 kWh)':'Eco and Sports ranges estimated','Bajaj Chetak 3501':'mode ranges estimated from road tests','Hero Vida V2 Pro':'Ride and Sport ranges estimated'};
 const CON={ccs2:'CCS2',type2:'Type 2 AC',socket:'15A socket (portable charger)',ather:'Ather Grid',ola:'Ola Hypercharger'};
-const DEF={bike:null,mode:'',range:'',style:'normal',load:'solo',start:100,reserve:15,target:80,cruise:'',rest:60,restMin:15,dep:'',dcPrice:22,acPrice:12,fuelPrice:105,corridor:3,unknown:false,tolls:false,motorway:false,voice:true,speedAlert:0,theme:'auto',mapStyle:'auto',showCh:true,showRs:true,tilt:true,follow:true,rider:80,sos:'',geminiKey:'',proxyToken:'',cloudAI:false,deviceAI:false,localAIUrl:'',localAIToken:'',lang:(['hi','ta','kn','te'].includes((navigator.language||'en').slice(0,2))?(navigator.language||'en').slice(0,2):'en'),limits:true,hazards:true,showHz:true,breakHrs:2,crash:false,group:'',riderName:'',ferry:false,speedTips:true,learn:true,wind:true,weatherAlerts:true,showSig:true,sigVoice:false,traffic:true,tkey:'',odoBase:0,odoSince:0,svcEvery:0,svcLast:0};
+const DEF={bike:null,mode:'',range:'',style:'normal',load:'solo',start:100,reserve:15,target:80,cruise:'',rest:60,restMin:15,dep:'',dcPrice:22,acPrice:12,fuelPrice:105,corridor:3,unknown:false,tolls:false,motorway:false,voice:true,speedAlert:0,dashOffset:0,theme:'auto',mapStyle:'auto',showCh:true,showRs:true,tilt:true,follow:true,rider:80,sos:'',geminiKey:'',proxyToken:'',cloudAI:false,deviceAI:false,localAIUrl:'',localAIToken:'',lang:(['hi','ta','kn','te'].includes((navigator.language||'en').slice(0,2))?(navigator.language||'en').slice(0,2):'en'),limits:true,hazards:true,showHz:true,breakHrs:2,crash:false,group:'',riderName:'',ferry:false,speedTips:true,learn:true,wind:true,weatherAlerts:true,showSig:true,sigVoice:false,traffic:true,tkey:'',odoBase:0,odoSince:0,svcEvery:0,svcLast:0};
 let S=Object.assign({},DEF,LS.get('rp.s',null)||LS.get('t30.s',{}));
 if(!S.bike&&LS.get('t30.s',null))S.bike=JSON.parse(JSON.stringify(BIKES[0]));
 const saveS=()=>LS.set('rp.s',S);
+// The original beta generated false alarms at ordinary traffic stops. Require fresh opt-in.
+if(!LS.get('rp.crashV2',false)){if(S.crash){S.crash=false;saveS()}LS.set('rp.crashV2',true)}
 const pc=n=>{const c=CITIES.find(x=>x[0]===n);return{name:c[0],lat:c[1],lng:c[2]}};
 let T=LS.get('rp.trip',null)||LS.get('t30.trip',null)||{stops:[{name:'',lat:null,lng:null},{name:'',lat:null,lng:null}],fresh:true};
 if(!T||!Array.isArray(T.stops)||T.stops.length<2||T.stops.length>12)T={stops:[{name:'',lat:null,lng:null},{name:'',lat:null,lng:null}]};
@@ -477,7 +480,7 @@ function status(t,busy){const el=$('status');el.hidden=!t;el.innerHTML=t?`${busy
 function fetchJ(url,opt,ms){const c=new AbortController();const tm=setTimeout(()=>c.abort(),ms||25000);return fetch(url,Object.assign({signal:c.signal},opt||{})).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}).finally(()=>clearTimeout(tm))}
 function fetchT(url,ms){const c=new AbortController();const tm=setTimeout(()=>c.abort(),ms||25000);return fetch(url,{signal:c.signal,cache:'no-store'}).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.text()}).finally(()=>clearTimeout(tm))}
 const OVP=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
-async function overpass(q){let err;for(const u of OVP){try{const j=await fetchJ(u,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'data='+encodeURIComponent(q)},60000);return j.elements||[]}catch(e){err=e}}throw err}
+async function overpass(q,strict=false){let err;for(const u of OVP){try{const j=await fetchJ(u,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'data='+encodeURIComponent(q)},60000);if(strict&&(j.remark||!Array.isArray(j.elements)))throw new Error("Incomplete map response");return j.elements||[]}catch(e){err=e}}throw err}
 function speak(t){if(!S.voice||!t)return;speak.lastAt=Date.now();try{setTtsLang()}catch(e){}try{if(NB&&NB.speak){NB.speak(String(t));return}}catch(e){}try{const u=new SpeechSynthesisUtterance(t);u.lang=TTSL[voiceLang()]||'en-IN';speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
 function copyText(t){try{const a=document.createElement('textarea');a.value=t;a.style.position='fixed';a.style.opacity='0';document.body.appendChild(a);a.select();document.execCommand('copy');a.remove();toast('Copied')}catch(e){toast('Could not copy')}}
 function share(t){try{if(NB&&NB.share){NB.share(String(t));return}}catch(e){}if(navigator.share){navigator.share({text:t}).catch(()=>{});return}openExt('https://wa.me/?text='+encodeURIComponent(t))}
@@ -524,12 +527,12 @@ const isDark=()=>S.theme==='dark'||(S.theme==='auto'&&matchMedia('(prefers-color
 function applyTheme(){document.documentElement.dataset.theme=isDark()?'dark':'light';mapStyle()}
 try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if(window.__rpGen===GEN)applyTheme()})}catch(e){}
 function netUI(){const on=navigator.onLine!==false;$('netChip').textContent=on?'Online':'Offline';$('netChip').classList.toggle('off',!on);$('netChip').hidden=on}
-onWin('online',()=>{netUI();if(!MA.ready)mapInit();if(R&&PLAN&&!R.offline)loadWeather(planTok);checkUpdates()});onWin('offline',netUI);
+onWin('online',()=>{netUI();if(!MA.ready)mapInit();if(R&&PLAN&&!R.offline)loadWeather(planTok);checkUpdates()});onWin('offline',()=>{netUI();trafficStatus()});
 
 /* ---------- bottom sheet ---------- */
 const SH={vis:0,snap:'half'};
 function sheetH(){return Math.max(320,innerHeight-$('tabs').offsetHeight)}
-function snaps(){const H=sheetH();return{peek:Math.round(H*(RIDE?0.30:0.32)),half:Math.round(H*0.56),full:H-Math.round(RIDE?Math.min(150,H*0.25):Math.min(90,H*0.1))}}
+function snaps(){const H=sheetH();return{closed:0,peek:Math.round(H*(RIDE?0.30:0.32)),half:Math.round(H*0.56),full:H-Math.round(RIDE?Math.min(150,H*0.25):Math.min(90,H*0.1))}}
 function applySheet(v,anim){const S2=snaps();const H=S2.full;SH.vis=v;const s=$('sheet');s.style.height=H+'px';s.style.transition=anim?'transform .3s cubic-bezier(.2,.8,.2,1)':'none';s.style.transform=`translateY(${Math.round(H-v)}px)`;document.documentElement.style.setProperty('--vis',Math.round(v)+'px')}
 let SEARCHOPEN=false,CHOOSE=null;
 function srchSync(n){const open=n==='full'&&!$('editor').hidden&&!RIDE&&!CHOOSE;const x=$('srchX');if(x)x.hidden=!open;if(open&&!SEARCHOPEN){SEARCHOPEN=true;try{if(!(history.state&&history.state.search))history.pushState({search:1,tab:'plan'},'')}catch(e){}}else if(!open)SEARCHOPEN=false}
@@ -540,7 +543,7 @@ function chooseStart(i){if(!MA.ready){toast('The map is still loading');return}i
  clearTimeout(geoT);CHOOSE={i,last:'',name:'',t:0};SEARCHOPEN=false;try{document.activeElement&&document.activeElement.blur()}catch(e){}document.querySelectorAll('.sug').forEach(e=>e.hidden=true);
  const n=T.stops.length;$('chOk').textContent=i===0?'Set as start':i===n-1?'Set destination':'Set this stop';$('chooser').hidden=false;$('srchX').hidden=true;
  const s0=T.stops[i];if(s0&&s0.lat!=null)mapCenterOn(s0,16);else if(T.stops[0]&&T.stops[0].lat!=null&&i>0)mapCenterOn(T.stops[0],15);
- SH.snap='peek';applySheet(0,true);try{history.pushState({choose:1,tab:'plan'},'')}catch(e){}
+ SH.snap='peek';$('sheetOpen').hidden=true;applySheet(0,true);try{history.pushState({choose:1,tab:'plan'},'')}catch(e){}
  const rc=MA.m.getContainer().getBoundingClientRect(),pin=$('chPin');pin.style.left=(rc.left+rc.width/2)+'px';pin.style.top=(rc.top+rc.height/2)+'px';
  clearInterval(chooseStart.iv);chooseStart.iv=setInterval(chooseTick,400);chooseTick()}
 function chooseTick(){if(!CHOOSE)return;const c=mapCtr(),k=c.lat.toFixed(5)+','+c.lng.toFixed(5);if(k!==CHOOSE.last){CHOOSE.last=k;CHOOSE.t=Date.now();CHOOSE.name='';$('chWhere').textContent=`${c.lat.toFixed(5)}, ${c.lng.toFixed(5)} · ${where(c)}`;return}
@@ -549,12 +552,12 @@ function chooseEnd(ok){if(!CHOOSE)return;const ch=CHOOSE;CHOOSE=null;clearInterv
  if(ok){const c=mapCtr(),nm=ch.name||`Pin near ${near(c).name}`;T.stops[ch.i]={name:nm,lat:c.lat,lng:c.lng};addRecent(T.stops[ch.i]);saveTrip();renderStops();
   setSheet('half');if(T.stops.every(s2=>s2.lat!=null))autoPlan();else{editMode(true)}toast(`${nm} set. Long-press it on the map to save it as My place.`)}
  else setSheet(R?'half':'peek')}
-function setSheet(n,anim){srchSync(n);SH.snap=n;applySheet(snaps()[n],anim!==false);clearTimeout(setSheet.t);setSheet.t=setTimeout(mapResize,320)}
+function setSheet(n,anim){const states=snaps();if(!(n in states))n='half';srchSync(n);SH.snap=n;applySheet(states[n],anim!==false);const closed=n==='closed';$('sheet').inert=closed;$('sheetOpen').hidden=!closed||!!CHOOSE;$('sheetOpen').setAttribute('aria-expanded',String(!closed));$('sheetOpenLabel').textContent=typeof cur!=='undefined'&&cur==='ride'?'Ride details':typeof cur!=='undefined'&&cur==='settings'?'Settings':typeof cur!=='undefined'&&cur==='stations'?'Stations':typeof cur!=='undefined'&&cur==='trips'?'Trips':'Route details';if(closed){try{document.activeElement?.blur()}catch(e){}document.querySelectorAll('.sug').forEach(el=>el.hidden=true)}clearTimeout(setSheet.t);setSheet.t=setTimeout(mapResize,320)}
 {let d=null;const sh=$('sheet'),sb=$('sb');
- sh.addEventListener('touchstart',e=>{if(e.touches.length>1||e.target.closest('input,select,textarea,.alts,.wx,.recent,.qchips'))return;const g=!!e.target.closest('.grab');if(!g&&sb.scrollTop>2)return;d={y0:e.touches[0].clientY,v0:SH.vis,g,on:false,t0:Date.now()}},{passive:true});
- sh.addEventListener('touchmove',e=>{if(!d)return;const dy=e.touches[0].clientY-d.y0;const S2=snaps();if(!d.on){if(Math.abs(dy)<8)return;if(!d.g&&((dy<0&&SH.vis>=S2.full-2)||(dy>0&&sb.scrollTop>2))){d=null;return}d.on=true}e.preventDefault();applySheet(Math.max(S2.peek*0.75,Math.min(S2.full,d.v0-dy)),false)},{passive:false});
- sh.addEventListener('touchend',()=>{if(!d)return;const x=d;d=null;if(!x.on){if(x.g)setSheet(SH.snap==='full'?'half':'full');return}const S2=snaps(),v=SH.vis,vel=(v-x.v0)/Math.max(1,Date.now()-x.t0);let n;if(vel>0.45)n=v<S2.half?'half':'full';else if(vel<-0.45)n=v>S2.half?'half':'peek';else n=['peek','half','full'].reduce((a,b)=>Math.abs(S2[b]-v)<Math.abs(S2[a]-v)?b:a);setSheet(n)});
- $('grab').addEventListener('click',e=>{if(e.detail&&!('ontouchstart' in window))setSheet(SH.snap==='full'?'half':'full')})}
+ sh.addEventListener('touchstart',e=>{if(e.touches.length>1||e.target.closest('button,input,select,textarea,.alts,.wx,.recent,.qchips'))return;const g=!!e.target.closest('.grab');if(!g&&sb.scrollTop>2)return;d={y0:e.touches[0].clientY,v0:SH.vis,g,on:false,t0:Date.now()}},{passive:true});
+ sh.addEventListener('touchmove',e=>{if(!d)return;const dy=e.touches[0].clientY-d.y0;const S2=snaps();if(!d.on){if(Math.abs(dy)<8)return;if(!d.g&&((dy<0&&SH.vis>=S2.full-2)||(dy>0&&sb.scrollTop>2))){d=null;return}d.on=true}e.preventDefault();applySheet(Math.max(0,Math.min(S2.full,d.v0-dy)),false)},{passive:false});
+ sh.addEventListener('touchend',()=>{if(!d)return;const x=d;d=null;if(!x.on){if(x.g)setSheet(SH.snap==='full'?'half':'full');return}const S2=snaps(),v=SH.vis,vel=(v-x.v0)/Math.max(1,Date.now()-x.t0);let n;if(v<S2.peek*.5)n='closed';else if(vel>0.45)n=v<S2.half?'half':'full';else if(vel<-0.45)n=v>S2.half?'half':'peek';else n=['closed','peek','half','full'].reduce((a,b)=>Math.abs(S2[b]-v)<Math.abs(S2[a]-v)?b:a);setSheet(n)});
+ $('grab').addEventListener('click',e=>{if(!e.target.closest('button')&&e.detail&&!('ontouchstart' in window))setSheet(SH.snap==='full'?'half':'full')})}
 onWin('resize',()=>{clearTimeout(window._rz);window._rz=setTimeout(()=>{setSheet(SH.snap,false)},120)});
 
 /* ---------- map engine (MapLibre vector, with Leaflet raster fallback) ---------- */
@@ -578,7 +581,8 @@ function glInit(){return new Promise(async(res,rej)=>{const style=await resolveS
  const to=setTimeout(()=>{if(!done){done=true;rej(new Error('timeout'))}},20000);
  m.on('style.load',glOverlays);
  m.on('load',()=>{if(done)return;done=true;clearTimeout(to);glOverlays();res()});
- m.on('error',e=>{if(!done&&e&&e.error&&/style/i.test(String(e.error.message||''))){done=true;clearTimeout(to);rej(e.error)}});
+ m.on('sourcedata',e=>{if(e.sourceId==='traffic'&&e.tile&&e.tile.state==='loaded')trafficStatus('live')});
+ m.on('error',e=>{if(e&&e.sourceId==='traffic')trafficStatus('error');if(!done&&e&&e.error&&/style/i.test(String(e.error.message||''))){done=true;clearTimeout(to);rej(e.error)}});
  m.on('dragstart',userPan);m.on('rotate',compassUI);m.on('pitch',compassUI);
  m.on('click','alts',e=>{const i=e.features&&e.features[0]&&e.features[0].properties.i;if(i!=null)pickAlt(+i)});
  m.on('contextmenu',e=>longPress(e.lngLat.lat,e.lngLat.lng))})}
@@ -628,13 +632,19 @@ const tColor=c=>c.kind==='fuel'?'#0f9d58':c.mine||c.comm?'#7b5cff':c.unk?'#8a94a
 function stLabel(c){if(c.kind==='fuel')return c.brand||'Fuel';if(c.unk)return'Plug type not listed';if(c.mine)return'Your station · '+(c.types||[]).map(t=>CON[t]||t).join(', ');if(c.comm)return'Community · '+(c.types||[]).map(t=>CON[t]||t).join(', ');return(c.types||[]).map(t=>CON[t]||t).join(', ')}
 function stPop(c){const n=notes[c.id];return `<div class="pop"><b>${esc(c.name)}</b>${esc(stLabel(c))}${c.kw?' · '+esc(c.kw)+' kW':''}${c.op&&c.op!==c.name?'<br>'+esc(c.op):''}${c.hours?'<br>Hours: '+esc(c.hours):''}${c.along!=null&&c.off!=null?`<br>Route km ${Math.round(c.along)} · ${c.off<0.2?'on the route':c.off.toFixed(1)+' km off'}`:''}${n?`<br>You marked it ${n.s==='ok'?'working':'not working'} on ${new Date(n.t).toLocaleDateString()}`:''}<br><a href="#" data-act="revs" data-id="${esc(c.id)}" data-n="${esc(c.name)}" data-lat="${c.lat}" data-lng="${c.lng}">${revSum(c)||'Reviews and photos'}</a><div class="row"><button class="o" data-act="nav" data-lat="${c.lat}" data-lng="${c.lng}">Navigate</button><button data-act="fav" data-id="${esc(c.id)}">${fav[c.id]?'★ Saved':'☆ Save'}</button><button data-act="okc" data-id="${esc(c.id)}">Working</button><button data-act="badc" data-id="${esc(c.id)}">Not working</button></div></div>`}
 function stIcon(c){return c.kind==='fuel'?IC.pump:IC.bolt}
-function tKey(){return String(S.tkey||'').trim()||(CFG&&CFG.trafficKey)||''}
+const TR={state:'',last:0,refresh:0};
+function tKey(){return String(S.tkey||'').trim()}
 function tUrl(k){return `https://api.tomtom.com/traffic/map/4/tile/flow/${styleName()==='dark'?'relative0-dark':'relative0'}/{z}/{x}/{y}.png?key=${encodeURIComponent(k)}&tileSize=256`}
-function trafficApply(){if(!MA.ready||!MA.m)return;const k=tKey(),on=S.traffic!==false&&!!k,url=on?tUrl(k):'';
+function trafficStatus(state){if(state)TR.state=state;if(state==='live')TR.last=Date.now();const on=S.traffic!==false,k=tKey();const label=!on?'Traffic off':!k?'No live traffic · free key required':navigator.onLine===false?'Traffic unavailable offline':TR.state==='live'&&Date.now()-TR.last<360000?'Live traffic · green / orange / red':TR.state==='error'?'Traffic unavailable · check key or free limit':'Loading traffic (zoom in)…';
+ if($('trafficState'))$('trafficState').textContent=label;if($('trafficSetup'))$('trafficSetup').hidden=!on||!!k;}
+function trafficApply(){trafficStatus();if(!MA.ready||!MA.m)return;const k=tKey(),on=S.traffic!==false&&!!k,url=on?tUrl(k):'';
+ if(MA.tU!==url){TR.last=0;TR.refresh=Date.now();trafficStatus('loading')}
  if(MA.kind==='gl'){const m=MA.m;try{if(!m.getSource)return;if(m.getSource('traffic')&&(!on||MA.tU!==url)){if(m.getLayer('traffic'))m.removeLayer('traffic');m.removeSource('traffic')}
-  if(on&&!m.getSource('traffic')){m.addSource('traffic',{type:'raster',tiles:[url],tileSize:256,minzoom:5,maxzoom:20,attribution:'Live traffic © TomTom'});m.addLayer({id:'traffic',type:'raster',source:'traffic',minzoom:9,paint:{'raster-opacity':.9}},m.getLayer('alts')?'alts':undefined)}}catch(e){}}
- else{if(MA.tL&&(!on||MA.tU!==url||MA.tLMap!==MA.m)){try{MA.m.removeLayer(MA.tL)}catch(e){}MA.tL=null}if(on&&!MA.tL){MA.tL=L.tileLayer(url,{opacity:.9,minZoom:9,maxZoom:20,zIndex:5,attribution:'Live traffic © TomTom'}).addTo(MA.m);MA.tLMap=MA.m}}
+  if(on&&!m.getSource('traffic')){m.addSource('traffic',{type:'raster',tiles:[url],tileSize:256,minzoom:9,maxzoom:20,attribution:'Live traffic © TomTom'});m.addLayer({id:'traffic',type:'raster',source:'traffic',minzoom:9,paint:{'raster-opacity':.88}},m.getLayer('me-halo')?'me-halo':undefined);trafficStatus('loading')}}catch(e){trafficStatus('error')}}
+ else{if(MA.tL&&(!on||MA.tU!==url||MA.tLMap!==MA.m)){try{MA.m.removeLayer(MA.tL)}catch(e){}MA.tL=null}if(on&&!MA.tL){try{let pane=MA.m.getPane('trafficPane');if(!pane){pane=MA.m.createPane('trafficPane');pane.style.zIndex=430;pane.style.pointerEvents='none'}MA.tL=L.tileLayer(url,{pane:'trafficPane',opacity:.88,minZoom:9,maxZoom:20,attribution:'Live traffic © TomTom'});MA.tL.on('tileload',()=>trafficStatus('live'));MA.tL.on('tileerror',()=>trafficStatus('error'));MA.tL.addTo(MA.m);MA.tLMap=MA.m;trafficStatus('loading')}catch(e){trafficStatus('error')}}}
  MA.tU=url}
+function trafficRefresh(){trafficStatus();if(!MA.ready||!MA.tU||navigator.onLine===false||document.hidden||Date.now()-TR.refresh<180000)return;TR.refresh=Date.now();try{if(MA.kind==='gl'){const src=MA.m.getSource('traffic');if(src&&src.setTiles)src.setTiles([MA.tU])}else if(MA.tL)MA.tL.redraw()}catch(e){trafficStatus('error')}}
+setInterval(()=>{if(window.__rpGen===GEN)trafficRefresh()},60000);
 function drawMap(){if(!MA.ready)return;trafficApply();
  if(!R){mapLines(null,[],false);['st','plan','stops'].forEach(g=>mapMarkers(g,[]));return}
  mapLines(R.coords,ALTS.map((a,i)=>i===altIdx?null:{coords:a.coords,i}).filter(Boolean),R.offline);
@@ -649,8 +659,8 @@ function fitRoute(){if(R)mapFit(R.coords)}
 function drawNear(){if(!MA.ready)return;mapMarkers('near',NEAR.map(c=>({lat:c.lat,lng:c.lng,cls:'',html:`<div class="mk st" style="background:${tColor(c)}">${stIcon(c)}</div>`,pop:stPop(c)})))}
 let fitNext=true;
 async function locateQuiet(){if(R||!navigator.geolocation)return;try{const p=await getPos(8000);const c={lat:p.coords.latitude,lng:p.coords.longitude};mapMe(c);mapCenterOn(c,11)}catch(e){}}
-function renderLayersMenu(){$('styBtns').innerHTML=['auto','streets','light','dark','satellite','topo'].map(k=>`<button data-act="sty" data-k="${k}" aria-pressed="${S.mapStyle===k}"><i style="background:${k==='auto'?'linear-gradient(135deg,#cfe3c4 50%,#1d2433 50%)':STY[k].c}"></i>${k==='auto'?'Auto':STY[k].n}</button>`).join('');$('lyCh').checked=S.showCh;$('lyRs').checked=S.showRs;$('lyTilt').checked=S.tilt;$('lyHz').checked=S.showHz;$('lyTr').checked=S.traffic!==false&&!!tKey()}
-['lyCh','lyRs','lyTilt','lyHz','lyTr'].forEach(id=>$(id).addEventListener('change',e=>{S[{lyCh:'showCh',lyRs:'showRs',lyTilt:'tilt',lyHz:'showHz',lyTr:'traffic'}[id]]=e.target.checked;saveS();if(id==='lyTr'&&e.target.checked&&!tKey()){e.target.checked=false;toast('Live traffic needs a free TomTom key. Add one in Settings, under Live traffic.')}drawMap();drawHaz()}));
+function renderLayersMenu(){$('styBtns').innerHTML=['auto','streets','light','dark','satellite','topo'].map(k=>`<button data-act="sty" data-k="${k}" aria-pressed="${S.mapStyle===k}"><i style="background:${k==='auto'?'linear-gradient(135deg,#cfe3c4 50%,#1d2433 50%)':STY[k].c}"></i>${k==='auto'?'Auto':STY[k].n}</button>`).join('');$('lyCh').checked=S.showCh;$('lyRs').checked=S.showRs;$('lyTilt').checked=S.tilt;$('lyHz').checked=S.showHz;$('lyTr').checked=S.traffic!==false;trafficStatus()}
+['lyCh','lyRs','lyTilt','lyHz','lyTr'].forEach(id=>$(id).addEventListener('change',e=>{S[{lyCh:'showCh',lyRs:'showRs',lyTilt:'tilt',lyHz:'showHz',lyTr:'traffic'}[id]]=e.target.checked;saveS();if(id==='lyTr'&&e.target.checked&&!tKey()){toast('Live traffic needs your free TomTom key. Use Set up free traffic.')}drawMap();drawHaz()}));
 
 /* ---------- stops editor ---------- */
 const SUG={};let geoT=null,autoT=null;
@@ -700,9 +710,10 @@ function stepText(st){const m=st.maneuver||{},mod=(m.modifier||'').replace('utur
  switch(m.type){case'depart':return nm?`Head out on ${nm}`:'Head out';case'arrive':return'Arrive at your stop';case'turn':return mod==='straight'?`Go straight${on}`:mod==='U-turn'?`Make a U-turn${on}`:`Turn ${mod}${on}`;case'new name':return`Continue${on}`;case'continue':return mod&&mod!=='straight'?`Keep ${mod}${on}`:`Continue straight${on}`;case'merge':return`Merge${mod?' '+mod:''}${on}`;case'on ramp':return`Take the ramp${mod?' on the '+mod:''}${on}`;case'off ramp':return`Take the exit${mod?' on the '+mod:''}${on}`;case'fork':return`Keep ${mod||'straight'} at the fork${on}`;case'end of road':return`At the end of the road, turn ${mod}${on}`;case'roundabout':case'rotary':case'roundabout turn':return m.exit?`At the roundabout, take exit ${m.exit}${on}`:`Go through the roundabout${on}`;case'exit roundabout':case'exit rotary':return`Exit the roundabout${on}`;default:return mod?`Go ${mod}${on}`:`Continue${on}`}}
 function buildRoute(rt,pts){const coords=rt.geometry.coordinates.map(c=>[c[1],c[0]]);const D=rt.distance/1000;const cum=cumOf(coords,D);const steps=[];let acc=0;
  let toll=0;rt.legs.forEach((l,li)=>(l.steps||[]).forEach(st=>{steps.push({km:acc/1000,text:stepText(st),type:st.maneuver.type,mod:st.maneuver.modifier||'',leg:li,m:{type:st.maneuver.type,mod:st.maneuver.modifier||'',exit:st.maneuver.exit,name:st.name||st.ref||''}});if((st.intersections||[]).some(x=>(x.classes||[]).includes('toll')))toll+=st.distance;acc+=st.distance}));
- return{tollKm:toll/1000,coords,cum,D,dur:rt.duration/60,legs:rt.legs.map(l=>({km:l.distance/1000,min:l.duration/60})),steps,pts,offline:false,summary:rt.legs.map(l=>l.summary).filter(Boolean).join(' · ')}}
+ const routeNodes=rt.legs.flatMap(l=>Array.isArray(l.annotation?.nodes)?l.annotation.nodes:[]).filter(Number.isSafeInteger).slice(0,50000);
+ return{routeNodes,tollKm:toll/1000,coords,cum,D,dur:rt.duration/60,legs:rt.legs.map(l=>({km:l.distance/1000,min:l.duration/60})),steps,pts,offline:false,summary:rt.legs.map(l=>l.summary).filter(Boolean).join(' · ')}}
 async function osrm(pts){const c=pts.map(p=>`${p.lng.toFixed(5)},${p.lat.toFixed(5)}`).join(';');const ex=[S.tolls?'toll':'',S.motorway?'motorway':'',S.ferry?'ferry':''].filter(Boolean).join(',');
- const url=`https://router.project-osrm.org/route/v1/driving/${c}?overview=full&geometries=geojson&steps=true&alternatives=${pts.length===2?'true':'false'}`;let j;
+ const url=`https://router.project-osrm.org/route/v1/driving/${c}?overview=full&geometries=geojson&steps=true&annotations=nodes&alternatives=${pts.length===2?'true':'false'}`;let j;
  try{j=await fetchJ(url+(ex?'&exclude='+ex:''),{},30000)}catch(e){if(ex)throw new Error('Requested avoid options unavailable');throw e}
  if(j.code!=='Ok'||!Array.isArray(j.routes)||!j.routes.length)throw new Error('no route');const routes=j.routes.map(rt=>buildRoute(rt,pts)).filter(validRoute);if(!routes.length)throw new Error('invalid route');return routes}
 function offlineRoute(pts){const coords=pts.map(p=>[p.lat,p.lng]);const cum=[0];for(let i=1;i<coords.length;i++)cum.push(cum[i-1]+hav(pts[i-1],pts[i])*1.22);const D=cum[cum.length-1];return{coords,cum,D,dur:D/num(S.cruise,65,15,130)*60,legs:pts.slice(1).map((p,i)=>({km:cum[i+1]-cum[i],min:0})),steps:[],pts,offline:true,summary:''}}
@@ -863,7 +874,7 @@ function renderPlan(){const Pn=PLAN;$('result').hidden=!Pn;if(!Pn)return;const t
  const trust=$('planTrust');trust.dataset.level=Pn.trust;const incomplete=Pn.missing?Pn.missing+' required stop(s) have no mapped station.':Pn.final<Pn.reserve?'Projected arrival is below your reserve.':R.offline?'Distance only — no road directions.':R.cached?'Using a previously saved road route.':Pn.charges.some(c=>c.ch&&c.ch.unk)?'A planned station has an unverified connector.':Pn.charges.length?'Check each station is open, compatible and working before departure.':'Enough estimated range without refuelling on this road route.';
  trust.innerHTML='<b>'+ (Pn.trust==='bad'?'Action needed before riding':Pn.trust==='warn'?'Verify this plan':'Range estimate looks sufficient')+'</b>'+esc(incomplete)+(Pn.conditional?' Arrival time, energy and cost are conditional, not guaranteed.':'');
  $('sumR').textContent=R.pts.map(p=>p.name).join(' → ');$('fD').textContent=Math.round(Pn.D);
- $('fSub').innerHTML=`<b>${fmtDur(Pn.ride)}</b> ${esc(t('riding'))} · <b>${fmtDur((Pn.arrive-Pn.dep)/6e4)}</b> ${esc(t('total'))} · ${esc(t('arriveAt'))} <b>${fmtClock(Pn.arrive)}</b>${SIG.length?` · ${SIG.length} traffic signal${SIG.length>1?'s':''}`:''}${R.tollKm>1?` · tolls ~${Math.round(R.tollKm)} km`:''}${HAZ.length?` · ${HAZ.filter(h=>h.kind==='camera').length} cameras, ${HAZ.filter(h=>h.kind==='rail').length} rail crossings`:''}`;
+ $('fSub').innerHTML=`<b>${fmtDur(Pn.ride)}</b> ${esc(t('riding'))} · <b>${fmtDur((Pn.arrive-Pn.dep)/6e4)}</b> ${esc(t('total'))} · ${esc(t('arriveAt'))} <b>${fmtClock(Pn.arrive)}</b>${signalSummary()}${R.tollKm>1?` · tolls ~${Math.round(R.tollKm)} km`:''}${HAZ.length?` · ${HAZ.filter(h=>h.kind==='camera').length} cameras, ${HAZ.filter(h=>h.kind==='rail').length} rail crossings`:''}`;
  $('pStops').textContent=Pn.charges.length?(Pn.charges.length===1?t(isEV()?'chargingStop1':'fuelStop1'):t(isEV()?'chargingStops':'fuelStops',{n:Pn.charges.length})):t('noStops');$('pEnd').textContent=Pn.conditional?'Conditional · '+Math.max(0,Math.round(Pn.final))+'% at end':t('atEnd',{n:Math.round(Pn.final)});$('pCost').textContent=isEV()?`₹${Math.round(Pn.cost)} charging`:`≈${Pn.litres.toFixed(1)} L · ₹${Math.round(Pn.litres*num(S.fuelPrice,105,0,500))}`;
  const warns=Pn.warns.slice();
  if(weatherFresh()){const wd=WX.find(w=>Math.abs(w.km-Pn.D)<0.01)?.d;const day=Math.floor(Pn.arrive/864e5)*86400,i=wd?.time?.indexOf(day)??-1,ss=i>=0?wd.sunset?.[i]:null;if(Number.isFinite(ss)&&Pn.arrive>ss*1000+10*6e4)warns.push(`You'll be riding after sunset (about ${fmtClock(ss*1000)}). Use high-visibility gear and slow down on unlit roads.`)}
@@ -899,9 +910,9 @@ async function planRide(){const pts=cleanStops(T.stops);if(!pts){status('Choose 
  if(pts.some((p,i)=>i>0&&hav(p,pts[i-1])<0.02)){status('Start and consecutive stops must be different places.');return}
  const tok=++planTok;status('Finding the best road…',true);STN=[];stLoaded=false;ELE=null;WX=[];AM=[];HAZ=[];SIG=[];fitNext=true;$('brief').hidden=true;T.fresh=false;saveTrip();
  let alts=null;if(navigator.onLine!==false){try{alts=await osrm(pts)}catch(e){alts=null}}if(tok!==planTok)return;if(!alts){const cache=LS.get('rp.cache',null);if(cache&&cache.key===stopsKey()&&validRoute(cache.R)&&!cache.R.offline){alts=[{...cache.R,pts,cached:true}];STN=Array.isArray(cache.STN)?cache.STN.filter(validPoint):[];ELE=cache.ELE||null;}else alts=[offlineRoute(pts)]}ALTS=alts;altIdx=0;R=alts[0];replan();cacheSave();
- if(!document.activeElement||!document.activeElement.closest('#editor'))editMode(false);if(!RIDE)setSheet('half');
+ if(!document.activeElement||!document.activeElement.closest('#editor'))editMode(false);if(!RIDE&&SH.snap!=='closed')setSheet('half');
  if(!R.offline)loadWeather(tok);
- if(R.offline||R.cached){status(R.cached?'Road service unavailable: using saved route.':'Road service unavailable: distance estimate only.');return}
+ if(R.offline||R.cached){if(R.cached&&navigator.onLine!==false)loadHazards(tok);status(R.cached?'Road service unavailable: using saved route.':'Road service unavailable: distance estimate only.');return}
  status(isEV()?'Finding compatible chargers and hills…':'Finding fuel stations and hills…',true);
  const res=await Promise.allSettled([loadStations(tok),loadElevation(tok)]);if(tok!==planTok)return;replan();status(res[0].status==='rejected'?'Could not load stations right now (map data server busy). Tap Plan ride to retry.':'');
  HAZ=[];SIG=[];Promise.allSettled([loadWeather(tok),loadAmenities(tok),loadHazards(tok)]).then(()=>{if(tok===planTok)replan()})}
@@ -919,24 +930,27 @@ function speedReading(fix,previous,reportedMps,wallNow=Date.now()){
  if(!validPoint(fix)||!Number.isFinite(fix.acc)||fix.acc<0||fix.acc>60||!Number.isFinite(fix.t)||wallNow-fix.t>15000||fix.t-wallNow>5000)return {speed:null,source:'Weak GPS',km:0,seconds:0};
  const reported=Number.isFinite(reportedMps)&&reportedMps>=0&&reportedMps*3.6<=250?reportedMps*3.6:null;
  let km=0,seconds=0,derived=null;
- if(previous&&validPoint(previous)&&previous.acc<=60&&previous.acc>=0){
-  const dt=(fix.t-previous.t)/1000,d=hav(previous,fix),threshold=Math.max(0.003,(fix.acc+previous.acc)*0.0003);
-  if(dt>=1&&dt<=30&&d/dt*3600<=200){
-   seconds=dt;
-   if(d>=threshold||(reported!=null&&reported>4&&d>=0.002&&fix.acc<=20&&previous.acc<=20)){
-    if(reported==null||reported>2||d>=Math.max(0.015,threshold*2)){km=d;derived=d/dt*3600}
-   }else if(fix.acc<=15&&previous.acc<=15&&dt>=2)derived=0;
+ if(previous&&validPoint(previous)&&Number.isFinite(previous.acc)&&previous.acc<=60&&previous.acc>=0){
+  const dt=(fix.t-previous.t)/1000,d=hav(previous,fix),threshold=Math.max(0.003,(fix.acc+previous.acc)*0.0005);
+  if(dt>=0.5&&dt<=30){
+   seconds=dt;const plausible=reported==null?d/dt*3600<=200:d<=Math.max(threshold*2,reported*dt/3600*1.8+threshold);
+   // A valid zero/near-zero native GPS speed always beats position jitter.
+   if(reported!=null&&reported<2){derived=0;km=0}
+   else if(plausible&&(d>=threshold||(reported!=null&&reported>4&&d>=0.002&&fix.acc<=20&&previous.acc<=20))){km=d;derived=d/dt*3600}
+   else if(reported==null&&d<threshold&&fix.acc<=15&&previous.acc<=15&&dt>=2)derived=0;
   }
  }
- const useDerived=reported==null||(reported<2&&derived!=null&&derived>8);return {speed:useDerived?derived:reported,source:useDerived?(derived!=null?'GPS estimate':'Waiting for speed'):'GPS',km,seconds};
+ return {speed:reported==null?derived:reported,source:reported==null?(derived!=null?'GPS estimate':'Waiting for speed'):'GPS',km,seconds};
 }
+// For comparison only: zero below 10 km/h, smoothly apply requested offset by 20 km/h.
+function dashboardComparison(speed,offset){if(!Number.isFinite(speed)||speed<0)return null;const bias=Math.max(-15,Math.min(15,Number(offset)||0));return Math.max(0,speed+bias*Math.max(0,Math.min(1,(speed-10)/10)))}
 function loadFactor(){return (isEV()?{solo:1,pillion:1.12,luggage:1.05,both:1.17}:{solo:1,pillion:1.08,luggage:1.04,both:1.12})[S.load]||1}
 function livePctPerKm(speed){return 100*loadFactor()/Math.max(1,rangeAt(Math.max(15,Math.min(160,Number.isFinite(speed)?speed:cruiseV()))))}
 function speedEnergy(km,speed,routeExtra=0){if(!Number.isFinite(km)||km<=0)return 0;const base=km*livePctPerKm(speed);return Math.max(base*0.35,base+Math.max(-base*0.65,Math.min(base,Number.isFinite(routeExtra)?routeExtra:0)))}
 function currentPace(){return RIDE&&Number.isFinite(RIDE.vs)&&RIDE.speedAt&&Date.now()-RIDE.speedAt<15000&&RIDE.vs>=5?RIDE.vs:cruiseV()}
 function remainingRange(){const b=estBat();return Number.isFinite(b)?b/livePctPerKm(currentPace()):null}
 function energyAtNext(event){const b=estBat();if(!Number.isFinite(b))return null;return Math.max(0,b-speedEnergy(Math.max(0,event.km-RIDE.along)+(event.ch?.off||0),currentPace()))}
-function renderSpeedometer(){if(!RIDE)return;const stale=!RIDE.speedAt||Date.now()-RIDE.speedAt>12000||!RIDE.speedValid;const el=$('speedo');el.dataset.stale=String(stale);$('spd').textContent=stale?'–':Math.round(RIDE.spd);$('speedSource').textContent=stale?(RIDE.speedAt?'Waiting for GPS':'Enable GPS'):(RIDE.speedSource||'GPS');if(stale)el.classList.remove('over');const b=estBat(),km=remainingRange();$('mapEnergy').textContent=Number.isFinite(b)?Math.round(b)+'% '+(isEV()?'bat':'fuel'):'–%';$('mapRange').textContent=Number.isFinite(km)?'~'+Math.round(km)+' km':'Range estimate';}
+function renderSpeedometer(){if(!RIDE)return;const stale=!RIDE.speedAt||Date.now()-RIDE.speedAt>12000||!RIDE.speedValid;const el=$('speedo');el.dataset.stale=String(stale);$('spd').textContent=stale?'–':Math.round(RIDE.spd);$('speedSource').textContent=stale?(RIDE.speedAt?'Waiting for GPS':'Enable GPS'):(RIDE.speedSource||'GPS');if(stale)el.classList.remove('over');const dc=dashboardComparison(RIDE.spd,S.dashOffset),dash=$('dashSpeed');dash.hidden=stale||!Number(S.dashOffset)||dc==null;dash.textContent='Bike ≈ '+Math.round(dc)+' km/h';const b=estBat(),km=remainingRange();$('mapEnergy').textContent=Number.isFinite(b)?Math.round(b)+'% '+(isEV()?'bat':'fuel'):'–%';$('mapRange').textContent=Number.isFinite(km)?'~'+Math.round(km)+' km':'Range estimate';}
 
 function startRide(){if(RIDE){show('ride');return}if(!navigator.geolocation){toast('GPS is not available on this phone.');return}if(!S.bike){bikePicker(true);return}
  if(R&&PLAN&&PLAN.conditional&&!confirm('This route has unverified data or a reserve shortfall. Check the route and stops before relying on it. Start GPS ride tracking anyway?'))return;
@@ -963,31 +977,33 @@ function onFix(p){
  if(read.km>0){RIDE.dist+=read.km;if(read.speed!=null&&read.speed>3)RIDE.moving+=read.seconds;if(read.km>0.01&&prev)RIDE.hd=bearingOf(prev,c)}
  if(Number.isFinite(p.coords.heading)&&RIDE.spd>5)RIDE.hd=p.coords.heading;
  RIDE.last={...c,t:now};RIDE.acceptedFix=fix;
+ const wasStopped=!!RIDE.stationary;RIDE.stationary=read.speed!=null&&read.speed<2;
+ if(RIDE.stationary){if(!wasStopped||!RIDE.stationaryFix)RIDE.stationaryFix={...c};RIDE.off=0}else RIDE.stationaryFix=null;
  let terrain=0;
- if(R&&!R.offline&&R.coords.length>1){
-   const old=RIDE.along;let sn=snap(c);if(altCheck(c,sn,acc))sn=snap(c);
+ if(R&&!R.offline&&R.coords.length>1&&((read.speed!=null&&read.speed>=2)||!RIDE.routeSnap)){
+   const old=RIDE.along;let sn=snap(c);if(!RIDE.stationary&&altCheck(c,sn,acc))sn=snap(c);RIDE.routeSnap=sn;
    RIDE.idx=sn.i;RIDE.along=sn.along;RIDE.offd=sn.off;
    const delta=sn.along-old;
    if(PLAN&&read.km>0&&delta>0&&delta<2&&Math.abs(delta-read.km)<Math.max(0.1,read.km*0.6)&&sn.off<0.08){
      terrain=liveBatteryAt(old)-liveBatteryAt(sn.along)-delta/PLAN.per;
    }
-   RIDE.off=sn.off>Math.max(0.15,acc*0.0015)?RIDE.off+1:0;
+   RIDE.off=!RIDE.stationary&&read.speed!=null&&read.speed>=5&&read.km>0&&sn.off>Math.max(0.15,acc*0.0015)?RIDE.off+1:0;
    const a=R.coords[sn.i],b=R.coords[sn.i+1]||a,tt=sn.t||0,pt=[a[0]+(b[0]-a[0])*tt,a[1]+(b[1]-a[1])*tt];MA.data.off=sn.off>0.15;mapDone([pt].concat(R.coords.slice(sn.i+1)));
    if(RIDE.off>=4&&navigator.onLine!==false&&Date.now()-(RIDE.rr||0)>45000){RIDE.rr=Date.now();reroute(c)}
  }
  // Distance is the primary measurement; observed speed adjusts energy per km.
  if(read.km>0){const used=speedEnergy(read.km,read.speed??currentPace(),terrain);RIDE.energyUsedPct+=used;RIDE.energyKm+=read.km;RIDE.energyPct=Math.max(0,RIDE.energyPct-used)}
- if(RIDE.speedValid){safetyTick(c,RIDE.spd);grpPublish(c)}
- {const dp=dispPos(c,acc);mapMe(dp.c,dp.hd);if(S.follow&&Date.now()-RIDE.free>12000){$('recenter').hidden=true;mapFollow(dp.c,dp.hd,RIDE.spd)}}
- if(R&&!R.offline)announce();
+ crashGpsTick(read,fix);if(RIDE.speedValid){safetyTick(c,RIDE.spd);grpPublish(c)}
+ {const dp=dispPos(RIDE.stationaryFix||c,acc);mapMe(dp.c,dp.hd);if(S.follow&&Date.now()-RIDE.free>12000){$('recenter').hidden=true;mapFollow(dp.c,dp.hd,RIDE.spd)}}
+ if(R&&!R.offline&&!RIDE.stationary&&RIDE.speedValid)announce();
  const reserve=num(S.reserve,isEV()?15:12,0,60);if(estBat()<reserve+5&&!RIDE.said.low){RIDE.said.low=1;speak(vt(isEV()?'lowBat':'lowFuel'))}
  renderHud()
 }
 function routeOff(A,c){const C=A.coords;let best=1e9;const k=Math.cos(c.lat*Math.PI/180)*111.32,ky=110.57;for(let i=0;i<C.length-1;i++){const a=C[i],b=C[i+1];if(Math.abs(a[0]-c.lat)>0.05&&Math.abs(b[0]-c.lat)>0.05)continue;if(Math.abs(a[1]-c.lng)>0.05&&Math.abs(b[1]-c.lng)>0.05)continue;const bx=(b[1]-a[1])*k,by=(b[0]-a[0])*ky,px=(c.lng-a[1])*k,py=(c.lat-a[0])*ky,l2=bx*bx+by*by,t=l2?Math.min(1,Math.max(0,(px*bx+py*by)/l2)):0;const d=Math.hypot(px-t*bx,py-t*by);if(d<best)best=d}return best}
 function altCheck(c,s,acc){if(!RIDE||s.off<0.05||ALTS.length<2||acc>50)return false;const j=ALTS.findIndex((A,k)=>k!==altIdx&&A&&A.coords&&routeOff(A,c)<0.035);
  if(j<0){RIDE.ah=null;return false}RIDE.ah=RIDE.ah&&RIDE.ah.j===j?{j,n:RIDE.ah.n+1}:{j,n:1};if(RIDE.ah.n<2)return false;RIDE.ah=null;
- const b0=estBat();altIdx=j;R=ALTS[j];WX=[];const wxTok=++planTok;STN=STN.map(x=>Object.assign(x,projectOnRoute(x.lat,x.lng)));const s2=projectOnRoute(c.lat,c.lng);RIDE.idx=s2.i;RIDE.along=s2.along;RIDE.off=0;RIDE.said={};
- replan();if(b0!=null){RIDE.energyPct=b0;RIDE.adj=0}cacheSave();loadWeather(wxTok);toast('You took another route. Following it now.');vib(60);if(voiceLang()==='en')speak('Following the route you took.');return true}
+ const b0=estBat();altIdx=j;R=ALTS[j];WX=[];HAZ=[];SIG=[];RIDE.routeSnap=null;const wxTok=++planTok;STN=STN.map(x=>Object.assign(x,projectOnRoute(x.lat,x.lng)));const s2=projectOnRoute(c.lat,c.lng);RIDE.idx=s2.i;RIDE.along=s2.along;RIDE.off=0;RIDE.said={};
+ replan();if(b0!=null){RIDE.energyPct=b0;RIDE.adj=0}cacheSave();loadWeather(wxTok);loadHazards(wxTok);toast('You took another route. Following it now.');vib(60);if(voiceLang()==='en')speak('Following the route you took.');return true}
 function dispPos(c,acc){if(!R||R.coords.length<2||!RIDE)return{c,hd:RIDE&&RIDE.hd};const s=snap(c);if(s.off<0.03&&acc<60){const a=R.coords[s.i],b=R.coords[s.i+1]||a,t=s.t||0;const p={lat:a[0]+(b[0]-a[0])*t,lng:a[1]+(b[1]-a[1])*t};const hd=a!==b?bearingOf({lat:a[0],lng:a[1]},{lat:b[0],lng:b[1]}):RIDE.hd;return{c:p,hd:(RIDE.spd||0)>3?hd:RIDE.hd}}return{c,hd:RIDE.hd}}
 function nextSteps(){if(!R||!R.steps.length)return[];const out=[];for(let i=0;i<R.steps.length;i++){const s=R.steps[i];if(s.type==='depart')continue;if(s.km>RIDE.along+0.005)out.push({i,s});if(out.length>1)break}return out}
 function announce(){const said=RIDE.said,ns=nextSteps(),n=ns[0],spd=RIDE.spd;
@@ -999,13 +1015,13 @@ function liveBatteryAt(x){let b=PLAN.batteryAt(x);for(const c of PLAN.charges){i
 function estBat(){return !RIDE?null:Number.isFinite(RIDE.energyPct)?Math.max(0,Math.min(100,RIDE.energyPct)):PLAN?Math.max(0,Math.min(100,liveBatteryAt(RIDE.along)+RIDE.adj)):null}
 function passedStops(){const passed=[];let acc=0;R.legs.forEach((L2,i)=>{acc+=L2.km;if(acc<RIDE.along)passed.push(i+1)});return R.pts.filter((p,i)=>i>0&&!passed.includes(i))}
 async function reroute(c){speak(vt('reroute'));const rest=passedStops();if(!rest.length||!RIDE)return;const riding=RIDE;const tok=++planTok;const b=estBat();
- try{const alts=await osrm([c].concat(rest));if(RIDE!==riding||tok!==planTok)return;const latestEnergy=estBat();if(latestEnergy!=null){S.start=Math.round(latestEnergy);saveS();RIDE.energyPct=latestEnergy;RIDE.adj=0}T.stops=[{name:'My location',lat:c.lat,lng:c.lng}].concat(rest);saveTrip();renderStops();ALTS=alts;altIdx=0;R=alts[0];STN=STN.map(x=>Object.assign(x,projectOnRoute(x.lat,x.lng)));RIDE.idx=0;RIDE.along=0;RIDE.ref=null;RIDE.lastAlong=0;RIDE.said={};S.dep='';ELE=null;WX=[];AM=[];SIG=[];HAZ=[];stLoaded=false;replan();syncQuick();Promise.allSettled([loadStations(tok),loadElevation(tok)]).then(()=>{if(tok===planTok&&RIDE===riding){replan();loadWeather(tok)}})}catch(e){}}
+ try{const alts=await osrm([c].concat(rest));if(RIDE!==riding||tok!==planTok)return;const latestEnergy=estBat();if(latestEnergy!=null){S.start=Math.round(latestEnergy);saveS();RIDE.energyPct=latestEnergy;RIDE.adj=0}T.stops=[{name:'My location',lat:c.lat,lng:c.lng}].concat(rest);saveTrip();renderStops();ALTS=alts;altIdx=0;R=alts[0];STN=STN.map(x=>Object.assign(x,projectOnRoute(x.lat,x.lng)));RIDE.idx=0;RIDE.along=0;RIDE.routeSnap=null;RIDE.ref=null;RIDE.lastAlong=0;RIDE.said={};S.dep='';ELE=null;WX=[];AM=[];SIG=[];HAZ=[];stLoaded=false;replan();syncQuick();Promise.allSettled([loadStations(tok),loadElevation(tok)]).then(()=>{if(tok===planTok&&RIDE===riding){replan();loadWeather(tok);loadHazards(tok)}})}catch(e){}}
 async function replanHere(){const b=estBat();try{const here=RIDE&&RIDE.last?{lat:RIDE.last.lat,lng:RIDE.last.lng}:await myPlace();const rest=R&&RIDE?passedStops():T.stops.slice(1);
- T.stops=[{name:'My location',lat:here.lat,lng:here.lng}].concat(rest);if(b!=null){S.start=Math.round(b);if(RIDE){RIDE.energyPct=b;RIDE.adj=0;RIDE.idx=0;RIDE.along=0;RIDE.ref=null}}S.dep='';saveS();saveTrip();renderStops();syncQuick();if(RIDE)RIDE.said={};await planRide();toast('Plan updated from where you are')}catch(e){toast('Could not get your location.')}}
+ T.stops=[{name:'My location',lat:here.lat,lng:here.lng}].concat(rest);if(b!=null){S.start=Math.round(b);if(RIDE){RIDE.energyPct=b;RIDE.adj=0;RIDE.idx=0;RIDE.along=0;RIDE.routeSnap=null;RIDE.ref=null}}S.dep='';saveS();saveTrip();renderStops();syncQuick();if(RIDE)RIDE.said={};await planRide();toast('Plan updated from where you are')}catch(e){toast('Could not get your location.')}}
 const arrow=m=>{const d={straight:0,'slight right':35,right:90,'sharp right':135,uturn:180,'slight left':-35,left:-90,'sharp left':-135}[m]||0;return`<svg viewBox="0 0 48 48"><path d="M24 5 38 21H29V43H19V21H10Z" fill="#fff" transform="rotate(${d} 24 24)"/></svg>`};
 function stepIcon(s){return s.type==='arrive'?'<svg viewBox="0 0 48 48"><path d="M14 6v36M14 8h22l-5 7 5 7H14" fill="none" stroke="#fff" stroke-width="4" stroke-linejoin="round"/></svg>':/roundabout|rotary/.test(s.type)?'<svg viewBox="0 0 48 48"><circle cx="24" cy="26" r="10" fill="none" stroke="#fff" stroke-width="5"/><path d="M24 4v12" stroke="#fff" stroke-width="5" stroke-linecap="round"/></svg>':arrow(s.mod)}
 function nextWeatherRisk(report,now=Date.now()){return report.risks.find(x=>x.km-report.start<=50&&x.at-now<=60*6e4&&x.at>=now-6e4)||null}
-function weatherTick(){if(!RIDE||!R||!PLAN||R.offline||!RIDE.acceptedFix||Date.now()-RIDE.acceptedFix.t>15000||RIDE.offd>0.15){document.body.classList.remove('wx-alert');$('nav').querySelector('.navWx')?.remove();return}
+function weatherTick(){if(!RIDE||!R||!PLAN||R.offline||!RIDE.acceptedFix||Date.now()-RIDE.acceptedFix.t>15000||RIDE.offd>0.15){renderLiveWeather();return}
  loadWeather(planTok);renderLiveWeather(true)
 }
 function renderLiveWeather(voice=false){const el=$('rideWeather'),nav=$('nav');const old=nav.querySelector('.navWx');if(old)old.remove();document.body.classList.remove('wx-alert');
@@ -1064,7 +1080,7 @@ function renderTrips(){const sv=serviceInfo();$('svcBox').hidden=!sv;if(sv)$('sv
 /* ---------- settings ---------- */
 function setSchema(){const ev=isEV();return[['Language'],['lang','App and voice language','sel',LANGS],['Your bike'],...(ev?[['b_kwh','Battery (kWh)','num'],['range','Your real range (km)','num','','Blank uses the mode figure'],['b_con','Plugs your bike takes','con']]:[['b_tank','Tank size (litres)','num'],['b_kmpl','Real mileage (km/l)','num'],['style','Riding style','sel',[['gentle','Gentle'],['normal','Normal'],['spirited','Spirited']]],['range','Your real range (km)','num','','Blank uses tank × mileage']]),['b_kg','Bike weight (kg)','num'],['rider','Rider weight (kg)','num'],
  ['Planning'],['reserve','Keep in reserve (%)','num','','Minimum desired arrival margin; warnings appear if it cannot be met.'],['target',ev?'Charge up to (%)':'Fill up to (%)','num','',ev?'Above 80% charges slower':''],['cruise','Cruising speed (km/h)','num','','Blank = typical for your riding mode'],['rest','Rest stop every (km)','num','','0 turns rest stops off'],['restMin','Rest length (min)','num'],['tolls','Avoid tolls','tog'],['motorway','Avoid expressways','tog'],['ferry','Avoid ferries','tog'],['corridor','Station search width (km)','num'],...(ev?[['unknown','Use chargers with no plug listed','tog']]:[]),
- ['Riding'],['voice','Voice guidance','tog'],['follow','Map follows me','tog'],['tilt','3D tilt while riding','tog'],['speedAlert','Personal speed alert (km/h)','num','','0 turns it off'],['limits','Road speed limit alerts','tog'],['speedTips','Warn when speed drains battery or fuel','tog'],['learn','Learn from my dashboard readings','tog'],['learnStatus','','learnStatus'],['wind','Allow for wind in the plan','tog'],['weatherAlerts','Spoken upcoming route weather alerts','tog'],['showSig','Show traffic signals on the map','tog'],['sigVoice','Announce traffic signals','tog'],['traffic','Show live traffic (green, orange, red roads)','tog'],['tkey','Your own TomTom traffic key (optional)','password','','Free from developer.tomtom.com. Leave blank to use the app\'s shared key.'],['hazards','Camera and rail crossing alerts','tog'],['breakHrs','Break reminder every (hours)','num','','0 turns it off'],['crash','Crash detection (beta)','tog'],['Service reminder'],['odoBase','Odometer now (km)','num','','Updates as you record rides'],['svcEvery','Service every (km)','num','','0 turns it off'],['svcLast','Last service at (km)','num'],
+ ['Riding'],['voice','Voice guidance','tog'],['follow','Map follows me','tog'],['tilt','3D tilt while riding','tog'],['speedAlert','Personal speed alert (km/h)','num','','0 turns it off'],['dashOffset','Dashboard comparison offset (km/h)','num','','Optional +/− difference at 20+ km/h. Zero disables the second reading; GPS, energy and speed alerts stay unchanged.'],['limits','Road speed limit alerts','tog'],['speedTips','Warn when speed drains battery or fuel','tog'],['learn','Learn from my dashboard readings','tog'],['learnStatus','','learnStatus'],['wind','Allow for wind in the plan','tog'],['weatherAlerts','Spoken upcoming route weather alerts','tog'],['showSig','Show traffic signals on the map','tog'],['sigVoice','Announce traffic signals','tog'],['traffic','Show live traffic (green, orange, red roads)','tog'],['tkey','Your own TomTom traffic key (optional)','password','','Get a free Freemium key from developer.tomtom.com (no payment details). Stored on this device; traffic is unavailable without a key or when its free limit is reached.'],['hazards','Camera and rail crossing alerts','tog'],['breakHrs','Break reminder every (hours)','num','','0 turns it off'],['crash','Experimental impact check (opt in; no automatic emergency call)','tog'],['Service reminder'],['odoBase','Odometer now (km)','num','','Updates as you record rides'],['svcEvery','Service every (km)','num','','0 turns it off'],['svcLast','Last service at (km)','num'],
  ['Costs'],...(ev?[['dcPrice','Fast charging (₹/kWh)','num'],['acPrice','Slow charging (₹/kWh)','num']]:[['fuelPrice','Petrol price (₹/litre)','num']]),
  ['Safety, look and AI'],['sos','Emergency contact number','tel'],['theme','Theme','sel',[['auto','Match phone'],['light','Light'],['dark','Dark']]],['mapStyle','Map style','sel',[['auto','Auto'],['streets','Streets'],['light','Light'],['dark','Dark'],['satellite','Satellite'],['topo','Terrain']]],['deviceAI','Use a ready on-device browser model (supported desktops)','tog'],['localAIUrl','Private AI proxy URL (optional, HTTPS)','url','','Your own Ollama server via the provided private proxy. No cloud model account required.'],['localAIToken','Private AI proxy access token','password','','Used only with the private AI proxy you specify.'],['cloudAI','Opt in to cloud AI (shares route context with provider)','tog'],['geminiKey','Your Gemini free-tier key (optional)','password','','Keep billing disabled; provider limits apply. Stored only on this device.'],['proxyToken','Configured Gemini proxy token (optional)','password','','Ask the app owner if a private proxy has been configured.']]}
 function bv(id){const b=prof();return id==='b_kwh'?b.kwh:id==='b_tank'?b.tank:id==='b_kmpl'?b.kmpl:id==='b_kg'?b.kg:S[id]}
@@ -1079,7 +1095,7 @@ function renderLearnStatus(){const el=$('learnStatus');if(!el)return;const l=lea
 $('setForm').addEventListener('change',e=>{const id=(e.target.id||'');
  if(/^(con|kw)_/.test(id)){const b=S.bike;if(!b||b.t!=='ev')return;b.con=Object.keys(CON).filter(k=>$('con_'+k).checked).map(k=>[k,num($('kw_'+k).value,k==='ccs2'?10:1,0.1,400)]);saveS();STN=[];stLoaded=false;renderSettings();if(R)planRide();return}
  const k=id.replace('set_','');if(k.startsWith('b_')){if(!S.bike)return;S.bike[{b_kwh:'kwh',b_tank:'tank',b_kmpl:'kmpl',b_kg:'kg'}[k]]=num(e.target.value,1,0.1,2000);saveS();bikeUI();replan();return}
- if(!(k in DEF))return;S[k]=e.target.type==='checkbox'?e.target.checked:e.target.value;if(k==='odoBase')S.odoSince=Date.now();if(k==='cruise')LS.set('rp.cruiseSet',true);if(k==='traffic'||k==='tkey'){trafficApply();renderLayersMenu()}saveS();if(k==='lang'){applyLang();bikeUI();renderStops();renderSettings();renderTrips();if(RIDE)renderHud()}if(k==='learn')renderLearnStatus();if(k==='crash'&&RIDE)crashListen(true);if(k==='theme'||k==='mapStyle')applyTheme();syncQuick();if(['tolls','motorway','ferry','corridor','unknown'].includes(k)){if(R)planRide()}else if(R)replan();renderTrips()});
+ if(!(k in DEF))return;S[k]=e.target.type==='checkbox'?e.target.checked:e.target.value;if(k==='odoBase')S.odoSince=Date.now();if(k==='cruise')LS.set('rp.cruiseSet',true);if(k==='traffic'||k==='tkey'){trafficApply();renderLayersMenu()}saveS();if(k==='lang'){applyLang();bikeUI();renderStops();renderSettings();renderTrips();if(RIDE)renderHud()}if(k==='learn')renderLearnStatus();if(k==='crash'&&RIDE)crashListen(!!S.crash);if(k==='theme'||k==='mapStyle')applyTheme();syncQuick();if(['tolls','motorway','ferry','corridor','unknown'].includes(k)){if(R)planRide()}else if(R)replan();renderTrips()});
 function syncQuick(){const ev=isEV(),p=prof();$('modeSeg').innerHTML=(ev?p.modes.map(m=>[m[0],m[0]]):[['gentle','Gentle'],['normal','Normal'],['spirited','Spirited']]).map(([v,n])=>`<button data-mode="${esc(v)}" aria-pressed="${(ev?S.mode||p.modes[0][0]:S.style)===v}">${esc(n)}</button>`).join('');
  $('q_load').value=S.load;$('q_start').value=num(S.start,100,5,100);$('q_startv').textContent=Math.round(num(S.start,100,5,100))+'%';$('q_dep').value=S.dep||'';
  setSchema().forEach(s=>{if(s.length>1){const el=$('set_'+s[0]);if(el&&document.activeElement!==el){if(el.type==='checkbox')el.checked=!!S[s[0]];else el.value=bv(s[0])??''}}})}
@@ -1215,6 +1231,9 @@ onWin('popstate',e=>{if(window.__rpSkipPop){window.__rpSkipPop=0;return}if(CHOOS
 /* ---------- actions ---------- */
 async function onAct(e){const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,d=b.dataset;if(b.tagName==='A')e.preventDefault();
  switch(a){
+ case'trafficsetup':if(RIDE){toast('Set up traffic when parked.');break}$('layers').hidden=true;show('settings');setSheet('full');setTimeout(()=>$('set_tkey')?.scrollIntoView({block:'center'}),320);break;
+ case'sheetclose':setSheet('closed');break;
+ case'sheetopen':setSheet(cur==='settings'||cur==='trips'?'full':cur==='ride'?'peek':'half');break;
  case'pick':pick(+d.i,+d.j);break;
  case'gps':useGPS();break;
  case'add':if(T.stops.length>=12){toast('A ride supports up to 12 places.');break}T.stops.splice(T.stops.length-1,0,{name:'',lat:null,lng:null});saveTrip();renderStops();setTimeout(()=>{const el=$('st'+(T.stops.length-2));el&&el.focus()},50);break;
@@ -1306,7 +1325,7 @@ async function onAct(e){const b=e.target.closest('[data-act]');if(!b)return;cons
  case'gpxgo':gpxGo();break;
  case'chgtimer':if(chargeLeft()){LS.set('rp.chg',null);clearTimeout(chgTimer);toast('Timer stopped');renderHud()}else startChargeTimer(+d.m,+d.p);break;
  case'svcdone':S.svcLast=Math.round(odometer());saveS();renderSettings();renderTrips();toast('Service logged');break;
- case'crok':clearInterval(crash.timer);closeModal();speak('Glad you are OK');break;
+ case'crok':crash.cand=null;crash.lastAlert=Date.now();closeModal();break;
  case'grpnew':S.riderName=($('grpName').value||'').trim()||'Rider';joinGroup(grpCode());break;
  case'grpjoin':{const nm=$('grpName');if(nm&&nm.value.trim())S.riderName=nm.value.trim();const c=($('grpCode').value||'').trim().toUpperCase();if(c.length>=4)joinGroup(c);else toast('Enter the code your friend shared');break}
  case'grpleave':leaveGroup();break;
@@ -1420,19 +1439,37 @@ async function gpxGo(){const v=($('gpxIn').value||'').trim();if(!v)return;let tx
 
 /* ---------- v4: safety (speed limits, hazards, breaks, crash) ---------- */
 let HAZ=[],LIM={v:null,at:0,p:null};
-let SIG=[];const SIGWAIT=20;
+let SIG=[];const SIGWAIT=20;let SIG_META={route:null,status:'idle'};
 function sigBetween(a,b){let n=0;for(const x of SIG)if(x.along>a&&x.along<=b)n++;return n}
 function camKind(t){if(t.railway==='level_crossing')return'rail';const e=t.enforcement||'';if(t.highway==='speed_camera'||/maxspeed|average_speed|mindistance/.test(e))return'camera';if(/traffic_signals/.test(e)||t.highway==='traffic_signals')return'redcam';return'tcam'}
 const CAMN={camera:'Speed camera',redcam:'Red light camera',tcam:'Traffic camera',rail:'Railway level crossing'};
 function myCams(){return LS.get('rp.mycams',[])}
-async function loadHazards(tok){if(!R||R.offline)return;const D=R.D;const step=Math.max(1,D/250);const pts=[];for(let k=0;k<=D;k+=step)pts.push(pointAt(k));const out=[],seen={},sig=[];
- for(let i=0;i<pts.length;i+=120){const ch=pts.slice(Math.max(0,i-1),i+120).map(p=>`${p.lat.toFixed(4)},${p.lng.toFixed(4)}`).join(',');
-  const els=await overpass(`[out:json][timeout:60];(node["highway"="speed_camera"](around:80,${ch});node["railway"="level_crossing"](around:40,${ch});node["man_made"="surveillance"]["surveillance:zone"="traffic"](around:60,${ch});node["man_made"="surveillance"]["surveillance"="traffic"](around:60,${ch});node["highway"="traffic_signals"](around:25,${ch});rel["type"="enforcement"](around:80,${ch}););out center tags;`);if(tok!==planTok)return;
-  for(const el of els){const key=el.type+el.id;if(seen[key])continue;seen[key]=1;const lat=el.lat!=null?el.lat:el.center&&el.center.lat,lon=el.lon!=null?el.lon:el.center&&el.center.lon;if(lat==null)continue;const pr=projectOnRoute(lat,lon);if(pr.off>0.1)continue;if((el.tags||{}).highway==='traffic_signals'&&!(el.tags||{}).enforcement){if(pr.off<=0.03)sig.push({id:key,lat,lng:lon,along:pr.along});continue}out.push({id:key,lat,lng:lon,kind:camKind(el.tags||{}),along:pr.along,max:el.tags&&parseInt(el.tags.maxspeed)||null})}}
+function hazardTrace(coords,max=900){
+ if(coords.length<=2)return{coords,partial:false};
+ let tolerance=.012,keep;
+ for(;;){const picked=new Set([0,coords.length-1]),stack=[[0,coords.length-1]];
+  while(stack.length){const [a,b]=stack.pop();if(b-a<2)continue;const p=coords[a],q=coords[b],kx=111.32*Math.cos(p[0]*Math.PI/180),ky=110.57,dx=(q[1]-p[1])*kx,dy=(q[0]-p[0])*ky,l2=dx*dx+dy*dy;let best=tolerance,idx=-1;
+   for(let i=a+1;i<b;i++){const x=(coords[i][1]-p[1])*kx,y=(coords[i][0]-p[0])*ky,t=l2?Math.max(0,Math.min(1,(x*dx+y*dy)/l2)):0,d=Math.hypot(x-t*dx,y-t*dy);if(d>best){best=d;idx=i}}
+   if(idx>=0){picked.add(idx);stack.push([a,idx],[idx,b])}}
+  keep=[...picked].sort((a,b)=>a-b).map(i=>coords[i]);if(keep.length<=max||tolerance>=.048)break;tolerance*=2}
+ if(keep.length>max)keep=Array.from({length:max},(_,i)=>keep[Math.round(i*(keep.length-1)/(max-1))]);
+ return{coords:keep,partial:tolerance>.012};
+}
+function signalCandidate(el,pr,nodes){const tags=el.tags||{},exact=nodes.has(el.id),cross=tags.highway==='crossing'&&tags.crossing==='traffic_signals';
+ if(el.type!=='node'||tags.enforcement||(!cross&&tags.highway!=='traffic_signals'))return false;
+ return exact?pr.off<=.075:!cross&&pr.off<=.025
+}
+function mergeSignals(sig){const out=[];for(const x of sig.sort((a,b)=>a.along-b.along)){const l=out[out.length-1];if(l&&x.along-l.along<=.035&&hav(l,x)<=.035){if(x.exact&&!l.exact)out[out.length-1]=x;continue}out.push(x)}return out.slice(0,600)}
+function signalSummary(){if(SIG_META.route!==R||SIG_META.status==='idle'||SIG_META.status==='loading')return'';if(SIG_META.status==='unavailable')return' · Signal data unavailable';return ` · ${SIG.length} mapped signal${SIG.length===1?'':'s'}${SIG_META.status==='partial'?' (partial)':''}`}
+async function loadHazards(tok){if(!R||R.offline)return;const route=R,trace=hazardTrace(R.coords),pts=trace.coords,out=[],seen=new Set(),sig=[],nodes=new Set(R.routeNodes||[]);let ok=0,failed=0;SIG_META={route,status:'loading'};
+ for(let i=0;i<pts.length;i+=120){const ch=pts.slice(Math.max(0,i-1),i+120).map(p=>`${p[0].toFixed(5)},${p[1].toFixed(5)}`).join(',');let els;
+  try{els=await overpass(`[out:json][timeout:60];(node["highway"="speed_camera"](around:80,${ch});node["railway"="level_crossing"](around:40,${ch});node["man_made"="surveillance"]["surveillance:zone"="traffic"](around:60,${ch});node["man_made"="surveillance"]["surveillance"="traffic"](around:60,${ch});node["highway"="traffic_signals"](around:65,${ch});node["highway"="crossing"]["crossing"="traffic_signals"](around:65,${ch});rel["type"="enforcement"](around:80,${ch}););out center tags;`,true);ok++}catch(e){failed++;if(tok!==planTok||route!==R)return;continue}if(tok!==planTok||route!==R)return;
+  for(const el of els){const key=el.type+el.id;if(seen.has(key))continue;seen.add(key);const lat=el.lat??el.center?.lat,lon=el.lon??el.center?.lon;if(!Number.isFinite(lat)||!Number.isFinite(lon))continue;const pr=projectOnRoute(lat,lon);if(pr.off>0.1)continue;const tags=el.tags||{};if((tags.highway==='traffic_signals'||tags.crossing==='traffic_signals')&&!tags.enforcement){if(signalCandidate(el,pr,nodes))sig.push({id:key,lat,lng:lon,along:pr.along,exact:nodes.has(el.id)});continue}out.push({id:key,lat,lng:lon,kind:camKind(tags),along:pr.along,max:parseInt(tags.maxspeed)||null})}}
+ if(tok!==planTok||route!==R)return;
  for(const m of myCams().concat(COMM.filter(x=>x.kind==='camera'||x.kind==='redcam'||x.kind==='tcam'))){const pr=projectOnRoute(+m.lat,+m.lng);if(pr.off<=0.1&&!out.some(h=>hav(h,m)<0.05))out.push({id:'u'+(+m.lat).toFixed(5)+(+m.lng).toFixed(5),lat:+m.lat,lng:+m.lng,kind:m.kind==='redcam'||m.kind==='tcam'?m.kind:'camera',along:pr.along,max:m.max||null,rider:true})}
  for(let i=out.length-1;i>=0;i--){const h=out[i];if(out.some((o,j)=>j!==i&&o.kind!=='rail'&&h.kind!=='rail'&&hav(o,h)<0.03&&(o.kind!=='tcam'||h.kind==='tcam')&&j<i))out.splice(i,1)}
- HAZ=out.sort((a,b)=>a.along-b.along);sig.sort((a,b)=>a.along-b.along);SIG=[];for(const x of sig){const l=SIG[SIG.length-1];if(l&&x.along-l.along<0.06)continue;SIG.push(x)}SIG=SIG.slice(0,600);drawHaz();replan()}
-function drawHaz(){if(!MA.ready)return;mapMarkers('sig',S.showSig!==false?SIG.map(x=>({lat:x.lat,lng:x.lng,cls:'st',style:'background:#1d2433;width:14px;height:22px;border-radius:5px;border:1.5px solid #fff',html:'<svg viewBox="0 0 10 24" width="8" height="18"><circle cx="5" cy="5" r="2.6" fill="#ff4d4f"/><circle cx="5" cy="12" r="2.6" fill="#ffc53d"/><circle cx="5" cy="19" r="2.6" fill="#52c41a"/></svg>',pop:`<div class="pop"><b>Traffic signal</b>Route km ${x.along.toFixed(1)}</div>`})):[]);mapMarkers('haz',S.showHz?HAZ.map(h=>({lat:h.lat,lng:h.lng,cls:'st',style:`background:${h.kind==='rail'?'#f5a524':h.kind==='redcam'?'#c2185b':h.kind==='tcam'?'#7b5cff':'#e5484d'};width:22px;height:22px`,html:h.kind!=='rail'?'<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4"><rect x="3" y="7" width="18" height="12" rx="2"/><circle cx="12" cy="13" r="3"/></svg>':'<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><path d="M5 5l14 14M19 5 5 19"/></svg>',pop:`<div class="pop"><b>${CAMN[h.kind]||'Camera'}</b>Route km ${Math.round(h.along)}${h.max?' · limit '+h.max:''}${h.rider?'<br>Reported by a rider':''}</div>`})):[])}
+ HAZ=out.sort((a,b)=>a.along-b.along);SIG=mergeSignals(sig);SIG_META={route,status:!ok?'unavailable':failed||trace.partial||route.cached?'partial':'ready'};drawHaz();replan()}
+function drawHaz(){if(!MA.ready)return;mapMarkers('sig',S.showSig!==false?SIG.map(x=>({lat:x.lat,lng:x.lng,cls:'st',style:'background:#1d2433;width:14px;height:22px;border-radius:5px;border:1.5px solid #fff',html:'<svg viewBox="0 0 10 24" width="8" height="18"><circle cx="5" cy="5" r="2.6" fill="#ff4d4f"/><circle cx="5" cy="12" r="2.6" fill="#ffc53d"/><circle cx="5" cy="19" r="2.6" fill="#52c41a"/></svg>',pop:`<div class="pop"><b>Mapped traffic signal</b>Route km ${x.along.toFixed(1)} · ${x.exact?'on mapped route':'near route'}<br>Not live signal phase</div>`})):[]);mapMarkers('haz',S.showHz?HAZ.map(h=>({lat:h.lat,lng:h.lng,cls:'st',style:`background:${h.kind==='rail'?'#f5a524':h.kind==='redcam'?'#c2185b':h.kind==='tcam'?'#7b5cff':'#e5484d'};width:22px;height:22px`,html:h.kind!=='rail'?'<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4"><rect x="3" y="7" width="18" height="12" rx="2"/><circle cx="12" cy="13" r="3"/></svg>':'<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><path d="M5 5l14 14M19 5 5 19"/></svg>',pop:`<div class="pop"><b>${CAMN[h.kind]||'Camera'}</b>Route km ${Math.round(h.along)}${h.max?' · limit '+h.max:''}${h.rider?'<br>Reported by a rider':''}</div>`})):[])}
 async function checkLimit(c){if(navigator.onLine===false)return;const now=Date.now();if(LIM.busy||(now-LIM.at<40000&&LIM.p&&hav(LIM.p,c)<0.5))return;LIM.busy=true;LIM.at=now;LIM.p=c;
  try{const els=await overpass(`[out:json][timeout:15];way(around:35,${c.lat.toFixed(5)},${c.lng.toFixed(5)})["highway"]["maxspeed"];out tags geom;`);let best=null,bd=1e9;
   for(const w of els){const g=w.geometry||[];for(let i=0;i<g.length-1;i++){const a=g[i],b=g[i+1];const k=Math.cos(a.lat*Math.PI/180)*111.32,ky=110.57;const bx=(b.lon-a.lon)*k,by=(b.lat-a.lat)*ky,px=(c.lng-a.lon)*k,py=(c.lat-a.lat)*ky;const l2=bx*bx+by*by;const tt=l2?Math.min(1,Math.max(0,(px*bx+py*by)/l2)):0;const d=Math.hypot(px-tt*bx,py-tt*by);if(d<bd){bd=d;best=w}}}
@@ -1448,15 +1485,43 @@ function speedDrainTick(spd){
 function safetyTick(c,spd){if(!RIDE)return;const said=RIDE.said;speedDrainTick(spd);
  if(S.limits)checkLimit(c);const lim=LIM.v&&S.limits?LIM.v:0;if(lim&&spd>lim+5&&Date.now()-(RIDE.la||0)>25000){RIDE.la=Date.now();speak(vt('slowDown',{n:lim}));vib([100,80,100])}
  $('speedo').classList.toggle('over',(lim&&spd>lim+5)||(num(S.speedAlert,0,0,250)>0&&spd>S.speedAlert));
- if(R&&SIG.length&&S.sigVoice){const g=SIG.find(x=>x.along>RIDE.along&&x.along-RIDE.along<0.2);if(g&&!said['s'+g.id]){said['s'+g.id]=1;speak(vt('sig'))}}
- if(R&&HAZ.length&&S.hazards){const h=HAZ.find(x=>x.along>RIDE.along&&x.along-RIDE.along<((RIDE.spd||0)>60?0.7:0.45));if(h&&!said['h'+h.id]){said['h'+h.id]=1;speak(vt(h.kind==='rail'?'rail':h.kind));vib(h.kind==='rail'?60:[80,60,80])}}
+ if(R&&spd>=5&&RIDE.offd<=0.08&&SIG.length&&S.sigVoice){const g=SIG.find(x=>x.along>RIDE.along&&x.along-RIDE.along<0.2);if(g&&!said['s'+g.id]){said['s'+g.id]=1;speak(vt('sig'))}}
+ if(R&&spd>=5&&RIDE.offd<=0.08&&HAZ.length&&S.hazards){const h=HAZ.find(x=>x.along>RIDE.along&&x.along-RIDE.along<((RIDE.spd||0)>60?0.7:0.45));if(h&&!said['h'+h.id]){said['h'+h.id]=1;speak(vt(h.kind==='rail'?'rail':h.kind));vib(h.kind==='rail'?60:[80,60,80])}}
  if(spd<3){if(!RIDE.stillAt)RIDE.stillAt=Date.now();else if(Date.now()-RIDE.stillAt>300000)RIDE.sinceBreak=0}else{RIDE.stillAt=0}
  const bh=num(S.breakHrs,2,0,12);if(bh>0&&RIDE.moving-(RIDE.breakMark||0)>bh*3600){RIDE.breakMark=RIDE.moving;speak(vt('breakTime'));toast('Time for a short break')}
  if(RIDE.stillAt&&Date.now()-RIDE.stillAt>300000)RIDE.breakMark=RIDE.moving}
-let crash={on:false,cand:0,timer:null};
-function crashListen(on){if(on&&!crash.on){crash.on=true;crash.fn=e=>{if(!RIDE||!S.crash)return;const a=e.accelerationIncludingGravity;if(!a)return;const g=Math.sqrt((a.x||0)**2+(a.y||0)**2+(a.z||0)**2)/9.81;if(g>4&&RIDE.speedValid&&Date.now()-RIDE.speedAt<12000&&RIDE.spd>15&&!crash.cand){crash.cand=Date.now();setTimeout(()=>{if(RIDE&&RIDE.spd<3)crashAlert();crash.cand=0},15000)}};addEventListener('devicemotion',crash.fn)}else if(!on&&crash.on){crash.on=false;removeEventListener('devicemotion',crash.fn)}}
-function crashAlert(){let n=30;const p=RIDE&&RIDE.last;openModal(`<div class="mh"><h2 style="color:var(--bad)">Possible crash detected</h2></div><div class="mb"><p style="font-size:17px">Are you OK? Help options open in <b id="crN">30</b> seconds.</p><div style="display:grid;gap:10px;margin-top:14px"><button class="btn p w" data-act="crok">I'm OK</button><button class="btn r w" data-act="ext" data-u="tel:112">Call 112 now</button>${S.sos?`<button class="btn w" data-act="sms">Text my location to ${esc(S.sos)}</button>`:''}</div></div>`);
- speak('Possible crash detected. Are you OK?');vib([400,200,400,200,400]);clearInterval(crash.timer);crash.timer=setInterval(async()=>{n--;const el=$('crN');if(!el){clearInterval(crash.timer);return}el.textContent=n;if(n%10===0)speak('Are you OK? Tap I am OK to cancel.');if(n<=0){clearInterval(crash.timer);const txt=await locText();if(S.sos)openExt(`sms:${S.sos}?body=${encodeURIComponent(txt)}`);else openExt('tel:112')}},1000)}
+// Experimental only: do not infer a crash from stopping, potholes or stale GPS.
+let crash={on:false,cand:null,priorImpact:0,lastAlert:0,fn:null,movingSince:0};
+function crashImpactCandidate(g,now,previousImpact,speed,gpsAge,movingFor){
+ if(!Number.isFinite(g)||!Number.isFinite(speed)||speed<25||gpsAge<0||gpsAge>3500||movingFor<4000)return null;
+ if(g>=8||(g>=6&&previousImpact>0&&now-previousImpact>=20&&now-previousImpact<=350))return{at:now,stopped:0,n:0,lastFix:0};
+ return null
+}
+function crashConfirmFix(cand,speed,fixAt,accuracy,now){
+ if(!cand||!Number.isFinite(speed)||!Number.isFinite(accuracy)||accuracy>25||now-fixAt>3000||fixAt>now+1000||now-cand.at>20000)return{candidate:null,alert:false};
+ if(fixAt<cand.at-1000)return{candidate:cand,alert:false};
+ if(!cand.stopped){if(now-cand.at>5000)return{candidate:null,alert:false};if(speed<=3)cand={...cand,stopped:now,n:1,lastFix:fixAt};return{candidate:cand,alert:false}}
+ if(speed>4||fixAt-cand.lastFix>4500)return{candidate:null,alert:false};
+ if(fixAt<=cand.lastFix)return{candidate:cand,alert:false};
+ cand={...cand,n:cand.n+1,lastFix:fixAt};
+ if(now-cand.stopped>=10000&&cand.n>=4)return{candidate:null,alert:true};
+ return{candidate:cand,alert:false}
+}
+function crashGpsTick(read,fix){
+ if(!RIDE||!S.crash||!crash.on)return;const now=Date.now();
+ if(read.speed!=null&&read.speed>=10){if(!crash.movingSince)crash.movingSince=now}else crash.movingSince=0;
+ if(!crash.cand)return;const x=crashConfirmFix(crash.cand,read.speed,fix.t,fix.acc,now);crash.cand=x.candidate;if(x.alert&&now-crash.lastAlert>=15*60e3)crashAlert()
+}
+function crashListen(on){crash.cand=null;crash.priorImpact=0;crash.movingSince=0;
+ if(on&&S.crash&&!crash.on){crash.on=true;crash.fn=e=>{if(!RIDE||!S.crash||crash.cand||!RIDE.speedValid||Date.now()-crash.lastAlert<15*60e3)return;const a=e.accelerationIncludingGravity;if(!a||![a.x,a.y,a.z].every(Number.isFinite))return;
+ const g=Math.hypot(a.x,a.y,a.z)/9.81,now=Date.now(),age=now-RIDE.speedAt;
+ const cand=crashImpactCandidate(g,now,crash.priorImpact,RIDE.spd,age,crash.movingSince?now-crash.movingSince:0);if(g>=6)crash.priorImpact=now;if(cand)crash.cand=cand};addEventListener('devicemotion',crash.fn)}
+ else if((!on||!S.crash)&&crash.on){crash.on=false;removeEventListener('devicemotion',crash.fn);crash.fn=null}
+}
+function crashAlert(){if(!RIDE||!S.crash)return;crash.lastAlert=Date.now();crash.cand=null;
+ openModal(`<div class="mh"><h2 style="color:var(--bad)">Possible impact detected</h2></div><div class="mb"><p style="font-size:16px">A strong impact followed by a sudden stop was detected. This experimental check can be wrong. If you are safe, dismiss it when parked.</p><div style="display:grid;gap:10px;margin-top:14px"><button class="btn p w" data-act="crok">I'm OK</button><button class="btn r w" data-act="ext" data-u="tel:112">Call 112</button>${S.sos?`<button class="btn w" data-act="sms">Text my location to ${esc(S.sos)}</button>`:''}</div><p class="mut" style="font-size:12px;margin-top:8px">No calls or messages are sent automatically.</p></div>`);
+ speak('Possible impact. Check your safety when stopped.');vib([250,150,250])
+}
 
 /* ---------- v4: charging timer, service reminder ---------- */
 let chgTimer=null;

@@ -6,6 +6,15 @@ A no-subscription motorcycle and scooter ride planner, supporting electric and p
 - **Android APK:** https://spnk89z-cyber.github.io/ride-planner/download/
 - **Privacy:** https://spnk89z-cyber.github.io/ride-planner/privacy.html
 
+## Build 20
+
+- Close the route/details sheet completely with the X or swipe down; use Route details to reopen. The speed and energy HUD remains visible during rides.
+- Valid native GPS speed (including zero) takes precedence over coordinate jitter. Stationary fixes do not accumulate travel, spend estimated traction energy, reroute or repeat approaching-signal guidance. Optional dashboard comparison offset in Settings gives a separate approximate bike reading; GPS, speed alerts and energy calculations are not biased.
+- Match mapped signals against OSRM route node IDs and detailed road geometry, including bends and endpoints. Cluster nearby heads at intersections, distinguish missing/partial data and refresh on reroute. Signal locations and assumed delays are estimates, not live signal phases.
+- Optional TomTom live congestion overlay renders above the route. In Layers, use Set up free traffic and enter your personal Freemium key (get it at https://developer.tomtom.com/). Do not activate paid services; no key is bundled, no charge is required, and free quotas/coverage apply. The display reports unavailable data rather than guessing.
+- Experimental impact check resets to off on upgrade. Opt in while parked if desired. A strong impact, recent credible moving GPS and a sustained sudden stop are all required before a prompt. No calls/SMS are sent automatically; this is not certified crash detection.
+- Signed APK version stays unchanged; web OTA update only.
+
 ## Build 19
 
 - Route weather at up to 24 evenly spaced road checkpoints, matched to estimated arrival time, with a compact expandable summary and upcoming weather advisories during navigation. Hourly forecast, not live radar; no alerts without reliable on-route GPS. Refresh every 30 minutes while riding; retry after 10 minutes, mark stale forecasts after 90 minutes. Free Open-Meteo API for non-commercial use, quota limited; no paid services.

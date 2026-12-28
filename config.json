@@ -1,6 +1,6 @@
 {
-  "build": 19,
-  "notes": "Route-wide ETA-based weather, compact approaching weather alerts, and reliable automatic web updates when the app is idle.",
+  "build": 20,
+  "notes": "Full map close/reopen, accurate stationary GPS and optional dashboard comparison, improved mapped signals, honest live traffic status, and conservative opt-in impact checks.",
   "apk": {
     "versionCode": 5,
     "url": "https://spnk89z-cyber.github.io/ride-planner/downloads/RidePlanner.apk",
@@ -11,5 +11,5 @@
   "community": "community.json",
   "reviews": "reviews.json",
   "trafficKey": "",
-  "sha256": "e6a8f8c9fabf73d22ad64faee1f72f093785dedbcee503ef3a78c560052f4716"
+  "sha256": "9d8ec08738d2f2616c94f56d172239af5b3d6e5a06f84f7dc562a1ec5c742ad9"
 }

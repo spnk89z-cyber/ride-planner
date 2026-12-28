@@ -9,7 +9,7 @@ def browser_test():
     source = (ROOT / 'app.html').read_text(encoding='utf-8')
     # Test-only access to the app's lexical core without adding production globals.
     hook = """window.__test={
-        loadWeather,routeWeatherReport,weatherSamples,renderRouteWeather,staleWeather(){WX_META.lastGood=Date.now()-91*60e3;renderRouteWeather()},startRide,onFix,stopRide,renderSpeedometer,speedReading,speedEnergy,validPoint,cleanStops,cleanCommunity,cleanReviews,compat,simulate,liveBatteryAt,estBat,parseGpx,gmLink,verifyUpdate,localAnswer,localBrief,aiCall,pick,planRide,grpCode,
+        loadWeather,routeWeatherReport,async loadChargers(){planTok++;await loadStations(planTok);replan();return{all:STN.length,pool:pool().length,grey:routeStations().filter(c=>!compat(c)&&unverified(c)).length,tata:STN.filter(c=>netOf(c)==='tata').length,shell:STN.filter(c=>netOf(c)==='shell').length,marks:mapStations(new Set()).length,missing:PLAN.missing,stops:PLAN.charges.map(c=>c.ch&&c.ch.name)}},hidden(){return S.netOff},poolNets(){return[...new Set(pool().map(netOf))]},weatherSamples,renderRouteWeather,staleWeather(){WX_META.lastGood=Date.now()-91*60e3;renderRouteWeather()},startRide,onFix,stopRide,renderSpeedometer,speedReading,speedEnergy,validPoint,cleanStops,cleanCommunity,cleanReviews,compat,simulate,liveBatteryAt,estBat,parseGpx,gmLink,verifyUpdate,localAnswer,localBrief,aiCall,pick,planRide,grpCode,
         setup({route,stations,bike,settings,elevation=null,loaded=true}){R=route;STN=stations||[];COMM=[];mine=[];S.bike=BIKES.find(x=>x.md===bike)||BIKES[0];Object.assign(S,settings||{});STN.forEach(c=>{c.off=c.off||0});ELE=elevation;WX=[];SIG=[];HAZ=[];stLoaded=loaded;PLAN=simulate();renderPlan();return{trust:PLAN.trust,missing:PLAN.missing,conditional:PLAN.conditional,final:PLAN.final,charges:PLAN.charges.map(c=>({km:c.km,ch:c.ch?.id||null,arrive:c.arrive,leave:c.leave}))};},
         live(x,adj=0){RIDE={along:x,adj};const result=estBat();RIDE=null;return result},
         setNote(id,state){notes[id]={s:state,t:Date.now()}},
@@ -42,6 +42,7 @@ def browser_test():
                 if 'config.json' in url:return route.fulfill(headers={'access-control-allow-origin':'*'},json=json.loads((ROOT/'config.json').read_text()))
                 if 'community.json' in url:return route.fulfill(headers={'access-control-allow-origin':'*'},json=[])
                 if 'reviews.json' in url:return route.fulfill(headers={'access-control-allow-origin':'*'},json={})
+                if '/ride-planner/stations/' in url:return route.fulfill(headers={'access-control-allow-origin':'*'},body=(ROOT/'stations'/urlparse(url).path.rsplit('/',1)[1]).read_text(encoding='utf-8'),content_type='application/json')
                 if 'api.open-meteo.com/v1/forecast?' in url:
                     q=parse_qs(urlparse(url).query)
                     assert q['timezone']==['GMT'] and q['timeformat']==['unixtime']
@@ -160,6 +161,23 @@ def browser_test():
             page.get_by_role('button',name='Reset range learning').click()
             assert page.evaluate("()=>__test.learned()") is None
             expect(page.locator('#learnStatus')).to_contain_text('dashboard')
+            # Charging networks load from the open dataset while the map data server is down.
+            page.locator('[data-tab=plan]').click()
+            blr=[[12.97,77.59],[12.74,77.83],[12.53,78.21],[12.68,78.62],[12.92,79.13],[12.93,79.33],[12.83,79.70],[12.97,79.94],[13.08,80.27]]
+            cum=[0]
+            for a,b in zip(blr,blr[1:]):cum.append(cum[-1]+111.0*((b[0]-a[0])**2+((b[1]-a[1])*0.975)**2)**.5)
+            page.evaluate("d=>__test.setup(d)",dict(route=dict(D=cum[-1],dur=400,coords=blr,cum=cum,legs=[dict(km=cum[-1],min=400)],steps=[],pts=[dict(name='Bengaluru',lat=blr[0][0],lng=blr[0][1]),dict(name='Chennai',lat=blr[-1][0],lng=blr[-1][1])],offline=False,summary='Fixture'),stations=[],loaded=False,settings=dict(start=100,reserve=15,target=80,range=128,cruise=49,mode='Comfort',rest=0,unknown=False,learn=False,load='solo',netOff=[])))
+            found=page.evaluate("()=>__test.loadChargers()");print('Charging networks',found)
+            assert found['tata']>10 and found['shell']>0 and found['pool']>100 and found['grey']>50 and found['marks']<=300,found
+            assert found['missing']==0 and found['stops'] and all(found['stops']),found
+            page.evaluate("()=>document.querySelector('#chList').closest('details').open=true")
+            page.locator('#chList [data-act=nets]').click()
+            page.locator('#netBox [data-act=netall]').nth(1).click()
+            page.locator('[data-net=tata]').check()
+            assert page.evaluate("()=>__test.poolNets()")==['tata']
+            page.locator('#netBox [data-act=netall]').first.click()
+            assert page.evaluate("()=>__test.hidden()")==[]
+            page.locator('#modal [data-act=close]').first.click()
             assert not errors, errors
             # Real legacy embedded HTML from the existing signed APK, with a mocked native bridge.
             native=browser.new_context(viewport={'width':390,'height':844},service_workers='block')

@@ -95,5 +95,21 @@ assert.equal(call("(()=>{let c=crashImpactCandidate(9,10000,0,35,100,5000);retur
 assert(call("speedReading({lat:12.0001,lng:80,acc:5,t:10000},{lat:12,lng:80,acc:5,t:8000},null,10000).speed")>0);
 assert(call("speedEnergy(10,90)>speedEnergy(10,45)"));
 assert.equal(call("speedEnergy(0,100)"),0);
+// Charging networks: open dataset tiles, plug rules, network filter and duplicate sites.
+base.RIDE=null;base.S.netOff=[];
+base.tile={ops:['Tata Power','Ather','Shell Recharge'],s:[[12.1,80.1,'Tata <b>Hub</b>',0,1,60,'₹21/kWh',2],[12.2,80.2,'Grey',0,0,0,'',1],[12.3,80.3,'Ather point',1,8,0,'',1],[12.4,80.4,'Shell',2,32,50,'',1],[99,80,'Bad',0,1,0,'',1],null]};
+assert.equal(call("cleanTile(tile).length"),4);assert.equal(call("cleanTile({}).length"),0);
+assert.equal(call("cleanTile(tile).map(c=>compat(c)).join()"),'true,false,false,false');
+assert.equal(call("cleanTile(tile).map(c=>(compat(c),unverified(c))).join()"),'false,true,false,false');
+assert.equal(call("cleanTile(tile).map(netOf).join()"),'tata,tata,ather,shell');
+assert.equal(call("netOf({op:'eDrive BPCL',name:'Shell colony pump'})"),'bpcl');assert.equal(call("netOf({op:'',name:'Bharath stores'})"),'other');
+base.S.netOff=['tata'];assert.equal(call("cleanTile(tile).some(c=>compat(c)||unverified(c))"),false);
+assert.equal(call("compat({kind:'ev',mine:true,op:'Tata Power',types:['ccs2']})"),true);base.S.netOff=[];
+base.osm=[{id:'n1',kind:'ev',name:'Charging station',op:'',types:[],unk:true,lat:12.1003,lng:80.1}];
+base.merged=call("mergeStations(osm,cleanTile(tile))");assert.equal(base.merged.length,4);
+assert.equal(base.merged[0].id,'n1');assert.equal(base.merged[0].unk,false);assert.equal(base.merged[0].types.join(),'ccs2');assert.equal(base.merged[0].op,'Tata Power');
+const index=JSON.parse(fs.readFileSync(new URL('../stations/index.json',import.meta.url),'utf8'));let rows=0;
+for(const k of index.tiles){base.tile=JSON.parse(fs.readFileSync(new URL(`../stations/${k}.json`,import.meta.url),'utf8'));const n=call('cleanTile(tile).length');assert.equal(n,base.tile.s.length,k);rows+=n}
+assert.equal(rows,index.count);
 base.RIDE={energyPct:42,along:1000,adj:0};assert.equal(call('estBat()'),42);
 console.log('Production planning, data validation, safe links, group code, OTA integrity, and AI fallback checks passed.');

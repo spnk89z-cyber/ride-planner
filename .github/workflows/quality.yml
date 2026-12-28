@@ -75,9 +75,9 @@ jobs:
           bash source/build/compile_ble.sh /tmp/ble-native
           python source/build/build.py --version-code 6 --version-name 6.0 --ble-dex /tmp/ble-native/classes.dex --output /tmp/new.apk
           python source/build/build.py --output /tmp/old.apk
-          python tests/ble_package.py downloads/RidePlanner.apk
-          python tests/release_apk.py /tmp/new.apk downloads/RidePlanner.apk
-          "$SDK/build-tools/35.0.0/apksigner" verify --print-certs downloads/RidePlanner.apk | grep 103a41478dedab5f53d05d32d2a06eab00074ca59c2d5caa9e2233bee0f37368
+          python tests/ble_package.py downloads/RidePlanner-v6.apk
+          python tests/release_apk.py /tmp/new.apk downloads/RidePlanner-v6.apk
+          "$SDK/build-tools/35.0.0/apksigner" verify --print-certs downloads/RidePlanner-v6.apk | grep 103a41478dedab5f53d05d32d2a06eab00074ca59c2d5caa9e2233bee0f37368
       - name: Start emulator
         run: |
           sudo chmod 666 /dev/kvm
@@ -94,4 +94,4 @@ jobs:
         run: |
           pip install playwright==1.55.0
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
-          python tests/android_move.py /tmp/old.apk downloads/RidePlanner.apk
+          python tests/android_move.py /tmp/old.apk downloads/RidePlanner-v6.apk

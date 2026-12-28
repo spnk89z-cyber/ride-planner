@@ -14,7 +14,7 @@ def browser_test():
         live(x,adj=0){RIDE={along:x,adj};const result=estBat();RIDE=null;return result},
         setNote(id,state){notes[id]={s:state,t:Date.now()}},
         route(){return R},getPlan(){return PLAN},
-        seedLearning(){LEARN[bikeLabel()]={f:1.1,n:2};renderLearnStatus()},learned(){return learnRec()},getCloud(){return S.cloudAI},getCrash(){return S.crash},setOffset(v){S.dashOffset=v;renderSpeedometer()},panel(){return SH.snap},trafficStatus,trafficTest(){const old=MA.m,ready=MA.ready,kind=MA.kind,tu=MA.tU;let before=null;MA.m={getSource:()=>null,getLayer:id=>id==="me-halo"?{}:null,addSource(){},addLayer(l,b){before=b}};MA.ready=true;MA.kind="gl";S.tkey="mock-key";trafficApply();trafficStatus("live");const label=$("trafficState").textContent;S.tkey="";MA.m=old;MA.ready=ready;MA.kind=kind;MA.tU=tu;trafficStatus("loading");return{before,label}},freeRide(){R=null;PLAN=null;S.start=80;S.limits=false;S.voice=false;S.group='';startRide()},rideState(){return {energy:RIDE.energyPct,dist:RIDE.dist,speed:RIDE.spd}},stale(){RIDE.speedAt=Date.now()-20000;renderSpeedometer()}
+        seedTrip(){T.stops=R.pts.slice();cacheSave()},seedLearning(){LEARN[bikeLabel()]={f:1.1,n:2};renderLearnStatus()},learned(){return learnRec()},getCloud(){return S.cloudAI},getCrash(){return S.crash},setKey(v){S.geminiKey=v;renderSettings()},setOffset(v){S.dashOffset=v;renderSpeedometer()},panel(){return SH.snap},trafficStatus,trafficTest(){const old=MA.m,ready=MA.ready,kind=MA.kind,tu=MA.tU;let before=null;MA.m={getSource:()=>null,getLayer:id=>id==="me-halo"?{}:null,addSource(){},addLayer(l,b){before=b}};MA.ready=true;MA.kind="gl";S.tkey="mock-key";trafficApply();trafficStatus("live");const label=$("trafficState").textContent;S.tkey="";MA.m=old;MA.ready=ready;MA.kind=kind;MA.tU=tu;trafficStatus("loading");return{before,label}},freeRide(){R=null;PLAN=null;S.start=80;S.limits=false;S.voice=false;S.group='';startRide()},rideState(){return {energy:RIDE.energyPct,dist:RIDE.dist,speed:RIDE.spd}},stale(){RIDE.speedAt=Date.now()-20000;renderSpeedometer()}
     };"""
     document = source.replace('window.__rpBooted=true;',hook+'\nwindow.__rpBooted=true;')
     with zipfile.ZipFile(ROOT/'downloads'/'RidePlanner.apk') as apk:
@@ -68,7 +68,7 @@ def browser_test():
             page.locator('#sheetOpen').click()
             assert page.evaluate("()=>!document.querySelector('#sheet').inert&&__test.panel()==='half'")
             assert page.evaluate("()=>__test.trafficTest()")['before']=='me-halo'
-            expect(page.locator('#trafficState')).to_have_text('No live traffic · free key required')
+            expect(page.locator('#trafficState')).to_have_text('Live traffic is not available yet')
             assert page.evaluate("""async()=>{try{await __test.aiCall([{role:'user',content:'test'}]);return false}catch(e){return true}}""")
             assert not any('pollinations' in url or 'generativelanguage' in url for url in external)
             assert page.evaluate("""()=>!__test.validPoint({lat:91,lng:10})&&!__test.cleanStops([{name:'X',lat:12,lng:80},{name:'Y',lat:0,lng:999}])""")
@@ -129,9 +129,14 @@ def browser_test():
             page.evaluate("()=>__test.startRide()")
             page.evaluate("()=>__test.onFix({timestamp:Date.now(),coords:{latitude:12,longitude:80,accuracy:5,speed:10,heading:0}})")
             expect(page.locator('#nav .navWx')).to_contain_text('Rain forecast')
-            page.evaluate("()=>__test.stopRide()")
             page.evaluate("()=>__test.staleWeather()")
             expect(page.locator('#wxSummaryText')).to_contain_text('out of date')
+            # Ending navigation removes the route from the screen, the map and the saved copies.
+            page.evaluate("()=>__test.seedTrip()")
+            page.evaluate("()=>__test.stopRide()")
+            assert page.evaluate("()=>__test.route()===null&&__test.getPlan()===null&&JSON.parse(localStorage.getItem('rp.cache'))===null&&JSON.parse(localStorage.getItem('rp.trip')).stops.every(x=>x.lat===null)")
+            expect(page.locator('#result')).to_be_hidden()
+            assert page.locator('#lastRoute').text_content()=='Open last route: Start → End'
             # Actual OTA hash + wrong build/hash rejection
             cfg=json.loads((ROOT/'config.json').read_text()); assert cfg['sha256']==hashlib.sha256((ROOT/'app.html').read_bytes()).hexdigest()
             assert page.evaluate("async ([html,c])=>__test.verifyUpdate(html,c)",[source,cfg])
@@ -154,8 +159,9 @@ def browser_test():
             expect(page.locator('#spd')).to_have_text('–')
             page.evaluate("()=>__test.stopRide()")
             expect(page.locator('#speedo')).not_to_be_visible()
-            page.locator('[data-tab=settings]').click();expect(page.locator('#setForm')).to_be_visible();expect(page.locator('#set_cloudAI')).not_to_be_checked()
-            expect(page.locator('#set_geminiKey')).to_have_attribute('type','password')
+            page.locator('[data-tab=settings]').click();expect(page.locator('#setForm')).to_be_visible();assert page.locator('#set_cloudAI,#set_geminiKey,#set_tkey,#set_localAIUrl,#set_proxyToken').count()==0;expect(page.locator('#set_b_kwh')).to_be_hidden()
+            page.locator('#setAdv > summary').click();expect(page.locator('#set_b_kwh')).to_have_value('5.4')
+            page.evaluate("()=>__test.setKey('mock')");expect(page.locator('#set_geminiKey')).to_have_attribute('type','password');page.evaluate("()=>__test.setKey('')")
             page.evaluate("()=>__test.seedLearning()")
             expect(page.locator('#learnStatus')).to_contain_text('Calibrated')
             page.get_by_role('button',name='Reset range learning').click()

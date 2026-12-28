@@ -6,6 +6,13 @@ A no-subscription motorcycle and scooter ride planner, supporting electric and p
 - **Android APK:** https://spnk89z-cyber.github.io/ride-planner/download/
 - **Privacy:** https://spnk89z-cyber.github.io/ride-planner/privacy.html
 
+## Build 23
+
+- Ending navigation clears the route from the map, planner and saved copies; Open last route restores it. A planned route also has a Clear route button.
+- Settings shows everyday choices only. Bike figures come from the bike catalog, charging prices from each station's listing or `prices` in `config.json`, and all of them can be corrected under Fine-tuning. Service key fields appear only when a rider already saved one.
+- `trafficKey` in `config.json` turns on live traffic for every rider. It is public, so use only a free TomTom key restricted to this app with billing disabled.
+- "Use chargers with no plug listed" is switched off once on upgrade.
+
 ## Build 22
 
 - Charging stops now come from OpenStreetMap plus the open [EV Charge India dataset](https://github.com/reclaimchennai/india-ev-charging-dataset) (ODbL 1.0, compiled 1 December 2026), including Tata Power, Shell Recharge, Jio-bp, Statiq, HPCL, BPCL and Zeon. If one source is unreachable the other is still used.

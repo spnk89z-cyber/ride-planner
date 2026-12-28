@@ -9,7 +9,7 @@ const cfg=JSON.parse(fs.readFileSync(new URL('../config.json',import.meta.url),'
 const sections=[
  ['const validPoint=','/* ---------- bike catalog'],
  ['function compat(c)','const stSearch='],
- ['function simulate()','function replan()'],
+ ['function serverPrice(k)','function replan()'],
  ['function liveBatteryAt(x)','function passedStops()'],
  ['function sha256Fallback(bytes)','function updateCanApply()'],
  ['function grpCode()','function joinGroup(code)'],
@@ -25,6 +25,7 @@ sections.find(x=>x[0]==='function browserAI(messages')[0]='async function browse
 const extract=(a,b)=>{const i=html.indexOf(a),j=html.indexOf(b,i+a.length);assert(i>=0&&j>i,`Cannot find ${a}`);return html.slice(i,j)};
 const base=vm.createContext({console,Date,Math,Number,TextEncoder,URL,Map,Uint8Array,crypto:webcrypto,setTimeout,clearTimeout,AbortController,
  BASE:'https://spnk89z-cyber.github.io/ride-planner/',R:null,PLAN:null,RIDE:null,STN:[],COMM:[],mine:[],notes:{},fav:{},stLoaded:true,SIG:[],SIGWAIT:20,
+ CFG:{},DEF:{dcPrice:22,acPrice:12,fuelPrice:105},
  S:{start:100,reserve:15,target:90,rest:0,unknown:false,dcPrice:22,acPrice:12,deviceAI:false},globalThis:null,
  prof:()=>({kwh:5.4,tank:12,kg:177}),isEV:()=>true,bikeCons:()=>[['ccs2',6.5],['socket',3.2]],
  num:(v,d,lo,hi)=>Number.isFinite(parseFloat(v))?Math.min(hi,Math.max(lo,parseFloat(v))):d,
@@ -95,6 +96,11 @@ assert.equal(call("(()=>{let c=crashImpactCandidate(9,10000,0,35,100,5000);retur
 assert(call("speedReading({lat:12.0001,lng:80,acc:5,t:10000},{lat:12,lng:80,acc:5,t:8000},null,10000).speed")>0);
 assert(call("speedEnergy(10,90)>speedEnergy(10,45)"));
 assert.equal(call("speedEnergy(0,100)"),0);
+// Prices: rider's own figure, then the station's listed price, then the server figure.
+base.CFG={prices:{dcPrice:21,acPrice:'x'}};base.S.dcPrice=22;
+assert.equal(call("priceFor('dcPrice',{price:'₹18.99-23/kWh'})"),23);assert.equal(call("priceFor('dcPrice',{price:'₹1/kWh'})"),21);
+assert.equal(call("priceFor('dcPrice',null)"),21);assert.equal(call("priceFor('acPrice')"),12);
+base.S.dcPrice=30;assert.equal(call("priceFor('dcPrice',{price:'₹14/kWh'})"),30);base.S.dcPrice=22;
 // Charging networks: open dataset tiles, plug rules, network filter and duplicate sites.
 base.RIDE=null;base.S.netOff=[];
 base.tile={ops:['Tata Power','Ather','Shell Recharge'],s:[[12.1,80.1,'Tata <b>Hub</b>',0,1,60,'₹21/kWh',2],[12.2,80.2,'Grey',0,0,0,'',1],[12.3,80.3,'Ather point',1,8,0,'',1],[12.4,80.4,'Shell',2,32,50,'',1],[99,80,'Bad',0,1,0,'',1],null]};

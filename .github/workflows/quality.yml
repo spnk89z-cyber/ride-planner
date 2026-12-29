@@ -44,10 +44,12 @@ jobs:
           javac -d /tmp/ble-tests source/build/ble/BleFormat.java tests/BleFormatTest.java
           java -cp /tmp/ble-tests com.t30.rideplanner.BleFormatTest
           bash source/build/compile_ble.sh /tmp/ble-native
-          python source/build/build.py --version-code 6 --version-name 6.0 --ble-dex /tmp/ble-native/classes.dex --output /tmp/RidePlanner-Bluetooth-unsigned.apk
-          python -m zipfile -t /tmp/RidePlanner-Bluetooth-unsigned.apk
-          python tests/ble_package.py /tmp/RidePlanner-Bluetooth-unsigned.apk
-          "$SDK/build-tools/35.0.0/aapt" dump xmltree /tmp/RidePlanner-Bluetooth-unsigned.apk AndroidManifest.xml > /tmp/ble-manifest.txt
+          # Only the new candidate has the optional notification listener. The shipped v6 remains read-only.
+          python tests/ble_package.py downloads/RidePlanner-v6.apk
+          python source/build/build.py --version-code 7 --version-name 7.0 --ble-dex /tmp/ble-native/classes.dex --output /tmp/RidePlanner-v7-unsigned.apk
+          python -m zipfile -t /tmp/RidePlanner-v7-unsigned.apk
+          python tests/ble_package.py /tmp/RidePlanner-v7-unsigned.apk 7
+          "$SDK/build-tools/35.0.0/aapt" dump xmltree /tmp/RidePlanner-v7-unsigned.apk AndroidManifest.xml > /tmp/ble-manifest.txt
           cat /tmp/ble-manifest.txt
       - name: Install headless browser test tools
         run: |

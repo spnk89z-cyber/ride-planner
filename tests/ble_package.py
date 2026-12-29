@@ -5,6 +5,7 @@ import hashlib
 import zlib
 import struct
 
+version = int(sys.argv[2]) if len(sys.argv) > 2 else 6
 with zipfile.ZipFile(sys.argv[1]) as z:
     html = z.read("assets/index.html")
     manifest = z.read("AndroidManifest.xml")
@@ -20,7 +21,13 @@ with zipfile.ZipFile(sys.argv[1]) as z:
         assert marker.encode("utf-16le") in manifest, marker
     for method in (b"startScan", b"stopScan", b"connectGatt", b"discoverServices", b"readCharacteristic", b"disconnect", b"close"):
         assert method in scanner, method
-    for forbidden in (b"writeCharacteristic", b"writeDescriptor", b"createBond", b"setCharacteristicNotification", b"BluetoothGattServer", b"java/net/", b"android/telephony/SmsManager"):
+    for forbidden in (b"writeCharacteristic", b"createBond", b"BluetoothGattServer", b"java/net/", b"android/telephony/SmsManager"):
         assert forbidden not in scanner, forbidden
-    assert b'window.NATIVE_VC=6;' in html and b'Bluetooth diagnostics' in html
-print("Bluetooth candidate package, permissions, native launcher and read-only API checks passed.")
+    assert f'window.NATIVE_VC={version};'.encode() in html and b'Bluetooth diagnostics' in html
+    if version < 7:
+        for forbidden in (b"writeDescriptor", b"setCharacteristicNotification"):
+            assert forbidden not in scanner, forbidden
+    if version >= 7:
+        for marker in (b'rapteeReadable', b'SampleStat', b'Start 45-second sample', b'rapteeNotify', b'00002902-0000-1000-8000-00805f9b34fb', b'Listen for data', b'writeDescriptor', b'setCharacteristicNotification', b'Vehicle identifier hidden', b'Raptee notification test (not decoded telemetry)', b'not tested'):
+            assert marker in scanner, marker
+print("Bluetooth package, permissions, native launcher and restricted diagnostic API checks passed.")

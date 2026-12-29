@@ -1,6 +1,6 @@
 {
-  "build": 21,
-  "notes": "Bike link (beta) in Settings: read-only Bluetooth connection to Raptee bikes that collects a diagnostic report (website in Chrome).",
+  "build": 24,
+  "notes": "Bluetooth diagnostics now works in the website in Chrome, with optional live listening to the bike's data (read-only).",
   "apk": {
     "versionCode": 5,
     "url": "https://spnk89z-cyber.github.io/ride-planner/downloads/RidePlanner.apk",
@@ -11,5 +11,10 @@
   "community": "community.json",
   "reviews": "reviews.json",
   "trafficKey": "",
-  "sha256": "fe77c330cf2e136d42dbc77b27fde498898767e5d982687637c100eb9f4eb59f"
+  "sha256": "dbcb6cee5cff28f6b73201145484c2df373545deb5e485c852581cb3f3eb61c2",
+  "prices": {
+    "dcPrice": 21,
+    "acPrice": 18,
+    "fuelPrice": 105
+  }
 }

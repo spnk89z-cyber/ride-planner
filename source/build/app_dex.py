@@ -337,6 +337,23 @@ bridge_voice = Method(BRIDGE, 'voice', 'V', [STR], PUB, 4, [
     ('move-exception', 'v0'),
     ('return-void',)], annotate=True, tries=('ts', 'te', 'h'))
 
+# Only emitted when the compiled scanner DEX is packaged. Launches a native
+# screen; no scan, connect or read can be triggered from web content.
+bridge_ble = Method(BRIDGE, 'openBluetooth', 'V', [], PUB, 4, [
+    ('label', 'ts'),
+    ('new-instance', 'v0', t(INTENT)),
+    ('invoke-direct', ['v0'], m(INTENT, '<init>', 'V')),
+    ('const-string', 'v1', s('com.t30.rideplanner')),
+    ('const-string', 'v2', s('com.t30.rideplanner.BleDiagnosticActivity')),
+    ('invoke-virtual', ['v0', 'v1', 'v2'], m(INTENT, 'setClassName', INTENT, STR, STR)),
+    ('iget-object', 'v3', 'p0', F_ACT),
+    ('invoke-virtual', ['v3', 'v0'], m(ACT, 'startActivity', 'V', INTENT)),
+    ('label', 'te'),
+    ('return-void',),
+    ('label', 'h'),
+    ('move-exception', 'v0'),
+    ('return-void',)], annotate=True, tries=('ts', 'te', 'h'))
+
 recv_init = Method(RECV, '<init>', 'V', [], PUB | CONS, 0, [
     ('invoke-direct', ['p0'], m(BR, '<init>', 'V')),
     ('return-void',)])
@@ -376,8 +393,27 @@ classes = [
 ]
 
 
-def build():
-    return Dex(classes).build()
+def for_app(method, app_id):
+    """Point a method's explicit intents at the installed application ID. Class names stay the same."""
+    code = [tuple(s(app_id) if x == s('com.t30.rideplanner') else x for x in ins) for ins in method.code]
+    return Method(method.cls, method.name, method.ret, method.params, method.flags, method.locals, code, method.annotate, method.tries)
+
+
+def with_backup(method):
+    """Register the compiled backup bridge just before the page loads."""
+    at = method.code.index(('label', 'load')) + 1
+    attach = ('invoke-static', ['p0', 'v0'], m(PKG + 'BackupBridge;', 'attach', 'V', ACT, WV))
+    return Method(method.cls, method.name, method.ret, method.params, method.flags, method.locals, method.code[:at] + [attach] + method.code[at:], method.annotate, method.tries)
+
+
+def build(with_ble=False, app_id='com.t30.rideplanner'):
+    if not with_ble:
+        return Dex(classes).build()
+    candidate = list(classes)
+    candidate[0] = ClassDef(MAIN, ACT, [('web', WV, 0x1)], [main_init, with_backup(main_create), main_back, for_app(main_shortcuts, app_id), main_result])
+    candidate[2] = ClassDef(BRIDGE, OBJ, [('act', ACT, 0x1), ('tts', TTS, 0x1)],
+        [bridge_init, bridge_speak, bridge_share, bridge_open, bridge_lang, bridge_update, bridge_voice, for_app(bridge_ble, app_id)], annotation_type=JSI)
+    return Dex(candidate).build()
 
 
 if __name__ == '__main__':

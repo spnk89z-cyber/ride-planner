@@ -8,8 +8,10 @@ const html=fs.readFileSync(new URL('../app.html',import.meta.url),'utf8');
 const cfg=JSON.parse(fs.readFileSync(new URL('../config.json',import.meta.url),'utf8'));
 const sections=[
  ['const validPoint=','/* ---------- bike catalog'],
+ ['const cleanNum=','function backupData()'],
+ ['function readBackup(text)','const nowData='],
  ['function compat(c)','const stSearch='],
- ['function simulate()','function replan()'],
+ ['function serverPrice(k)','function replan()'],
  ['function liveBatteryAt(x)','function passedStops()'],
  ['function sha256Fallback(bytes)','function updateCanApply()'],
  ['function grpCode()','function joinGroup(code)'],
@@ -25,6 +27,7 @@ sections.find(x=>x[0]==='function browserAI(messages')[0]='async function browse
 const extract=(a,b)=>{const i=html.indexOf(a),j=html.indexOf(b,i+a.length);assert(i>=0&&j>i,`Cannot find ${a}`);return html.slice(i,j)};
 const base=vm.createContext({console,Date,Math,Number,TextEncoder,URL,Map,Uint8Array,crypto:webcrypto,setTimeout,clearTimeout,AbortController,
  BASE:'https://spnk89z-cyber.github.io/ride-planner/',R:null,PLAN:null,RIDE:null,STN:[],COMM:[],mine:[],notes:{},fav:{},stLoaded:true,SIG:[],SIGWAIT:20,
+ CFG:{},DEF:{dcPrice:22,acPrice:12,fuelPrice:105},
  S:{start:100,reserve:15,target:90,rest:0,unknown:false,dcPrice:22,acPrice:12,deviceAI:false},globalThis:null,
  prof:()=>({kwh:5.4,tank:12,kg:177}),isEV:()=>true,bikeCons:()=>[['ccs2',6.5],['socket',3.2]],
  num:(v,d,lo,hi)=>Number.isFinite(parseFloat(v))?Math.min(hi,Math.max(lo,parseFloat(v))):d,
@@ -95,5 +98,36 @@ assert.equal(call("(()=>{let c=crashImpactCandidate(9,10000,0,35,100,5000);retur
 assert(call("speedReading({lat:12.0001,lng:80,acc:5,t:10000},{lat:12,lng:80,acc:5,t:8000},null,10000).speed")>0);
 assert(call("speedEnergy(10,90)>speedEnergy(10,45)"));
 assert.equal(call("speedEnergy(0,100)"),0);
+// Prices: rider's own figure, then the station's listed price, then the server figure.
+base.CFG={prices:{dcPrice:21,acPrice:'x'}};base.S.dcPrice=22;
+assert.equal(call("priceFor('dcPrice',{price:'₹18.99-23/kWh'})"),23);assert.equal(call("priceFor('dcPrice',{price:'₹1/kWh'})"),21);
+assert.equal(call("priceFor('dcPrice',null)"),21);assert.equal(call("priceFor('acPrice')"),12);
+base.S.dcPrice=30;assert.equal(call("priceFor('dcPrice',{price:'₹14/kWh'})"),30);base.S.dcPrice=22;
+// Charging networks: open dataset tiles, plug rules, network filter and duplicate sites.
+base.RIDE=null;base.S.netOff=[];
+base.tile={ops:['Tata Power','Ather','Shell Recharge'],s:[[12.1,80.1,'Tata <b>Hub</b>',0,1,60,'₹21/kWh',2],[12.2,80.2,'Grey',0,0,0,'',1],[12.3,80.3,'Ather point',1,8,0,'',1],[12.4,80.4,'Shell',2,32,50,'',1],[99,80,'Bad',0,1,0,'',1],null]};
+assert.equal(call("cleanTile(tile).length"),4);assert.equal(call("cleanTile({}).length"),0);
+assert.equal(call("cleanTile(tile).map(c=>compat(c)).join()"),'true,false,false,false');
+assert.equal(call("cleanTile(tile).map(c=>(compat(c),unverified(c))).join()"),'false,true,false,false');
+assert.equal(call("cleanTile(tile).map(netOf).join()"),'tata,tata,ather,shell');
+assert.equal(call("netOf({op:'eDrive BPCL',name:'Shell colony pump'})"),'bpcl');assert.equal(call("netOf({op:'',name:'Bharath stores'})"),'other');
+base.S.netOff=['tata'];assert.equal(call("cleanTile(tile).some(c=>compat(c)||unverified(c))"),false);
+assert.equal(call("compat({kind:'ev',mine:true,op:'Tata Power',types:['ccs2']})"),true);base.S.netOff=[];
+base.osm=[{id:'n1',kind:'ev',name:'Charging station',op:'',types:[],unk:true,lat:12.1003,lng:80.1}];
+base.merged=call("mergeStations(osm,cleanTile(tile))");assert.equal(base.merged.length,4);
+assert.equal(base.merged[0].id,'n1');assert.equal(base.merged[0].unk,false);assert.equal(base.merged[0].types.join(),'ccs2');assert.equal(base.merged[0].op,'Tata Power');
+const index=JSON.parse(fs.readFileSync(new URL('../stations/index.json',import.meta.url),'utf8'));let rows=0;
+for(const k of index.tiles){base.tile=JSON.parse(fs.readFileSync(new URL(`../stations/${k}.json`,import.meta.url),'utf8'));const n=call('cleanTile(tile).length');assert.equal(n,base.tile.s.length,k);rows+=n}
+assert.equal(rows,index.count);
 base.RIDE={energyPct:42,along:1000,adj:0};assert.equal(call('estBat()'),42);
-console.log('Production planning, data validation, safe links, group code, OTA integrity, and AI fallback checks passed.');
+// Backups come from files and other apps, so every field is untrusted.
+base.DEF={range:'',lang:'en',voice:true,rider:80,geminiKey:'',localAIUrl:'',sos:'',crash:false,bike:null};
+base.IN=JSON.stringify({format:'ride-planner-export',version:2,rides:[{date:1766900000000,km:'<img src=x onerror=1>'},{date:1766900000000,km:12.5,max:'<b>',from:5},null],
+ bike:{mk:'<b>Raptee',md:'T30',t:'ev',kwh:5.4,kg:177,modes:[['Comfort',150,65]],con:[['bad',1],['ccs2',6.5]]},settings:{lang:'"><script>',voice:'yes',rider:83,geminiKey:'k',localAIUrl:'https://evil.example',sos:'1',crash:true},favourites:JSON.parse('{"__proto__":{"x":1},"n1":1}')});
+const back=JSON.parse(call("JSON.stringify(readBackup(IN))"));
+assert.equal(back.rides.length,1);assert.equal(back.skipped,2);assert.equal(back.rides[0].max,0);assert.equal(back.rides[0].from,'');
+assert.equal(back.bike.mk,'bRaptee');assert.deepEqual(back.bike.con,[['ccs2',6.5]]);
+assert.deepEqual(back.settings,{rider:83});assert.deepEqual(back.fav,{n1:1});
+for(const bad of ["'{}'","'x'","'{\"format\":\"ride-planner-export\",\"version\":3}'"])assert.throws(()=>call(`readBackup(${bad})`));
+assert.equal(call("(()=>{const b=readBackup(IN),n={rides:[{date:1,km:1}],saved:[],places:[],mine:[],recent:[],cams:[],fav:{},notes:{},learned:{}};const m=mergeBackup(n,b);return mergeBackup({...n,rides:m.rides},b).rides.length})()"),2);
+console.log('Production planning, backup, data validation, safe links, group code, OTA integrity, and AI fallback checks passed.');

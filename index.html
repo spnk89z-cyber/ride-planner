@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="rp-build" content="20">
+<meta name="rp-build" content="21">
 <script>window.NATIVE_VC=window.NATIVE_VC||null;window.__rpSkip=0;(function(){var B=+((document.querySelector('meta[name=rp-build]')||{}).content||0);try{var o=JSON.parse(localStorage.getItem('rp.ota')||'null');if(window.NATIVE_VC&&o&&o.build>B&&o.html){o.tries=(o.tries||0)+1;if(!o.ok&&o.tries>3){localStorage.removeItem('rp.ota');return}localStorage.setItem('rp.ota',JSON.stringify(o));window.__rpSkip=1;setTimeout(function(){document.open();document.write(o.html);document.close()},0)}}catch(e){}})()</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="rp-app" content="RIDE_PLANNER_APP">
@@ -347,6 +347,8 @@ details[open]>summary::after{transform:rotate(-135deg);margin-top:8px}
  <div class="vh"><h2>Settings</h2></div>
  <div class="bikecard"><i><svg class="i" viewBox="0 0 24 24"><circle cx="5.5" cy="16.5" r="3.5"/><circle cx="18.5" cy="16.5" r="3.5"/><path d="M5.5 16.5 9 9h5l4.5 7.5M14 9l-1.5-3H10M9 9l3 7.5h6.5"/></svg></i><div style="flex:1"><b id="setBike"></b><p class="mut" id="setBikeSub" style="font-size:13px"></p></div><button class="btn s p" data-act="bike">Change</button></div>
  <div id="setForm"></div>
+ <h2>Bike link <small class="mut" style="font-size:13px;font-weight:500">beta</small></h2>
+ <div class="card" style="font-size:14px" id="bleBox"><b>Read your bike's data over Bluetooth</b><p class="mut" style="margin:4px 0 10px">Read-only: Ride Planner only listens to the bike's data service and never sends the bike commands. Readings are not decoded yet. This collects a diagnostic report so live battery and range can be added later. Connect only when parked, and close the official bike app first.</p><label class="tog">Include raw values in report<input type="checkbox" id="bleRaw"></label><div class="row" style="margin-top:10px"><button class="btn p s" data-act="bleconnect" id="bleConnBtn">Connect bike</button><button class="btn s" data-act="blestop" id="bleStopBtn" hidden>Disconnect</button><button class="btn s" data-act="blecopy" id="bleCopyBtn" hidden>Copy report</button></div><p class="mut" id="bleState" style="font-size:13px;margin-top:8px" aria-live="polite"></p><div id="bleOut" hidden style="font:12px/1.45 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--bg);border-radius:12px;padding:10px;margin-top:8px;max-height:320px;overflow:auto"></div></div>
  <h2>Help us improve</h2>
  <div class="card" style="font-size:14px"><b>Tell us what riders need</b><p class="mut" style="margin:4px 0 10px">Ideas and problems go straight to the developer. Popular requests get built first.</p><div class="row"><button class="btn p s" data-act="fbidea">Request a feature</button><button class="btn s" data-act="fbbug">Report a problem</button><button class="btn s" data-act="ext" data-u="https://github.com/spnk89z-cyber/ride-planner/issues">See all requests</button></div></div>
  <h2>App</h2>
@@ -1233,6 +1235,9 @@ async function onAct(e){const b=e.target.closest('[data-act]');if(!b)return;cons
  switch(a){
  case'trafficsetup':if(RIDE){toast('Set up traffic when parked.');break}$('layers').hidden=true;show('settings');setSheet('full');setTimeout(()=>$('set_tkey')?.scrollIntoView({block:'center'}),320);break;
  case'sheetclose':setSheet('closed');break;
+ case'bleconnect':bleConnect();break;
+ case'blestop':bleStop();break;
+ case'blecopy':copyText(bleReport());break;
  case'sheetopen':setSheet(cur==='settings'||cur==='trips'?'full':cur==='ride'?'peek':'half');break;
  case'pick':pick(+d.i,+d.j);break;
  case'gps':useGPS();break;
@@ -1598,6 +1603,38 @@ if(+S.cruise===65&&!LS.get('rp.cruiseSet',false)){S.cruise='';saveS()}
 {const cb=S.bike&&BIKES.find(x=>x.mk===S.bike.mk&&x.md===S.bike.md&&x.t==='ev');if(cb){S.bike.modes=JSON.parse(JSON.stringify(cb.modes));if(S.bike.mk==='Raptee'){const c=(S.bike.con||[]).find(x=>x[0]==='ccs2');if(c&&c[1]<6.5)c[1]=6.5}if(!S.bike.modes.find(m=>m[0]===S.mode))S.mode=S.bike.modes[0][0];saveS()}}
 applyLang();bikeUI();readHash();grpConnect();renderGroup();setTimeout(whatsNew,1200);{const sv=serviceInfo();if(sv&&sv.left<200)setTimeout(()=>toast(sv.left>0?`Service due in ${sv.left} km`:'Your bike service is due'),2500)}{const cl=LS.get('rp.chg',null);if(cl&&cl.end>Date.now())chgTimer=setTimeout(()=>{speak(vt('charged'));LS.set('rp.chg',null)},cl.end-Date.now())}
 try{const o=LS.get('rp.ota',null);if(o&&o.build===APP_BUILD&&!o.ok){o.ok=true;LS.set('rp.ota',o)}}catch(e){}
+/* Bike link (beta): read-only Bluetooth diagnostics. Only the Raptee data service is requested, so the
+   browser denies access to the bike's write-only command service. This code never writes to the bike. */
+const BLE={TEL:'5261a470-7465-4e48-b56f-726170100000',dev:null,ch:[],st:{},poll:0,end:0,at:0,busy:false};
+const BLE_MAX=180e3,BLE_EVERY=2000;
+function bleState(t){$('bleState').textContent=t}
+function bleRec(u,v){const s=BLE.st[u];if(!s)return;const b=new Uint8Array(v.buffer,v.byteOffset,v.byteLength),hex=[...b].map(x=>x.toString(16).padStart(2,'0')).join(' ');
+ if(!b.length)s.e++;else{s.n++;s.lens.add(b.length)}if(s.last!==null&&hex!==s.last)s.ch++;s.last=hex;if(b.length&&s.raw.length<20&&!s.raw.includes(hex))s.raw.push(hex);bleRender()}
+function bleProps(p){return['read','write','writeWithoutResponse','notify','indicate'].filter(k=>p&&p[k]).map(k=>k==='writeWithoutResponse'?'write-without-response':k).join(' ')}
+function bleReport(){const raw=$('bleRaw')?.checked,L=[`Ride Planner Bike link report (read-only)`,`Web build ${APP_BUILD} · ${new Date().toISOString().slice(0,16)}Z · ${Math.round((Date.now()-BLE.at)/1000)} s listened`,`No device MAC, name or credentials included.${raw?' Raw values included at rider request.':' Only sample counts and lengths are shared.'}`,`Service ${BLE.TEL}`];
+ const us=Object.keys(BLE.st);if(!us.length)L.push('  (no characteristics found)');
+ for(const u of us){const s=BLE.st[u];L.push(`  ${u} [${s.props}]`,`    ${s.n} non-empty · ${s.e} empty · ${s.ch} changes · ${s.lens.size?'length '+[...s.lens].sort((a,b)=>a-b).join('/')+' bytes':'length unknown'}${s.err?' · error: '+s.err:''}`);if(raw&&s.raw.length)s.raw.forEach(h=>L.push('      '+h))}
+ const errs=us.filter(u=>BLE.st[u].err).length,none=us.length&&us.every(u=>!BLE.st[u].n);
+ if(errs)L.push('','Some reads were refused. The bike may need pairing in Android Bluetooth settings first, or it may only send data to the official app.');
+ else if(none&&BLE.dev)L.push('','Connected, but the bike has sent no data yet. Switch the bike on (ignition) and keep this screen open for a minute.');
+ return L.join('\n')}
+function bleRender(){const o=$('bleOut');if(!o)return;o.hidden=false;o.textContent=bleReport();$('bleCopyBtn').hidden=false}
+async function bleTick(){if(!BLE.dev||BLE.busy)return;if(Date.now()>BLE.end){bleStop('Stopped after 3 minutes. Copy the report below.');return}BLE.busy=true;
+ for(const c of BLE.ch){const s=BLE.st[c.uuid];if(!c.properties.read||(s.err&&!s.err.startsWith('notify')))continue;try{bleRec(c.uuid,await c.readValue())}catch(e){s.err=e.name+(e.message?': '+e.message.slice(0,80):'')}}BLE.busy=false;bleRender()}
+async function bleConnect(){if(RIDE){toast('Connect the bike when parked.');return}if(BLE.dev){toast('Already connected.');return}
+ if(!navigator.bluetooth||!navigator.bluetooth.requestDevice){bleState(window.NATIVE_VC?'The installed Android app cannot use Bluetooth yet. Open spnk89z-cyber.github.io/ride-planner in Chrome on this phone to use Bike link.':'This browser cannot use Bluetooth. Use Chrome on Android or a desktop computer.');return}
+ let dev;try{dev=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:[BLE.TEL]})}catch(e){bleState(e.name==='NotFoundError'?'No bike chosen.':'Bluetooth unavailable: '+(e.message||e.name));return}
+ bleState('Connecting…');BLE.st={};BLE.ch=[];
+ try{const gatt=await dev.gatt.connect();let svc;try{svc=await gatt.getPrimaryService(BLE.TEL)}catch(e){try{gatt.disconnect()}catch(_){}bleState('This device does not have the Raptee data service. Choose the bike itself in the list.');return}
+  BLE.dev=dev;BLE.at=Date.now();BLE.end=BLE.at+BLE_MAX;dev.addEventListener('gattserverdisconnected',()=>{if(BLE.dev)bleStop('The bike disconnected.')});
+  BLE.ch=await svc.getCharacteristics();
+  for(const c of BLE.ch){const u=c.uuid;BLE.st[u]={props:bleProps(c.properties),n:0,e:0,ch:0,lens:new Set(),last:null,raw:[],err:''};
+   if(c.properties.notify||c.properties.indicate){try{c.addEventListener('characteristicvaluechanged',ev=>bleRec(u,ev.target.value));await c.startNotifications()}catch(e){BLE.st[u].err='notify '+e.name+(e.message?': '+e.message.slice(0,80):'')}}}
+  $('bleStopBtn').hidden=false;$('bleConnBtn').hidden=true;bleState('Listening (read-only) for up to 3 minutes…');bleRender();await bleTick();BLE.poll=setInterval(bleTick,BLE_EVERY)
+ }catch(e){bleStop('Could not connect: '+(e.message||e.name))}}
+function bleStop(msg){clearInterval(BLE.poll);BLE.poll=0;const d=BLE.dev;BLE.dev=null;try{d&&d.gatt.connected&&d.gatt.disconnect()}catch(e){}
+ if($('bleStopBtn')){$('bleStopBtn').hidden=true;$('bleConnBtn').hidden=false}bleState(msg||'Disconnected. Copy the report below.');if(Object.keys(BLE.st).length)bleRender()}
+$('bleRaw')?.addEventListener('change',()=>{if(Object.keys(BLE.st).length)bleRender()});
 window.__rpBooted=true;
 }
 </script>

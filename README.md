@@ -6,6 +6,12 @@ A no-subscription motorcycle and scooter ride planner, supporting electric and p
 - **Android APK:** https://spnk89z-cyber.github.io/ride-planner/download/
 - **Privacy:** https://spnk89z-cyber.github.io/ride-planner/privacy.html
 
+## Build 21
+
+- Bike link (beta) in Settings: connect to a Raptee bike over Bluetooth, read-only. Requests access only to the bike's data service (5261a470-…-726170100000), so the browser blocks its write-only command service; the app contains no Bluetooth write calls. It reads and listens for up to 3 minutes, then shows a diagnostic report (sample counts, changes, byte lengths, refused reads) in the same format as the rider's service scan. Raw values are opt-in. Nothing is decoded or used for range yet: real samples are needed first.
+- Works in the website version in Chrome (Android or desktop). The installed APK's web view has no Bluetooth access, so it explains how to open the website instead.
+- Signed APK version stays unchanged; web OTA update only.
+
 ## Build 20
 
 - Close the route/details sheet completely with the X or swipe down; use Route details to reopen. The speed and energy HUD remains visible during rides.

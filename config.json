@@ -1,6 +1,6 @@
 {
-  "build": 23,
-  "notes": "Ending navigation clears the route, shorter Settings with automatic values, and ride backup and restore.",
+  "build": 24,
+  "notes": "Bluetooth diagnostics now works in the website in Chrome, with optional live listening to the bike's data (read-only).",
   "apk": {
     "versionCode": 5,
     "url": "https://spnk89z-cyber.github.io/ride-planner/downloads/RidePlanner.apk",
@@ -11,7 +11,7 @@
   "community": "community.json",
   "reviews": "reviews.json",
   "trafficKey": "",
-  "sha256": "75cde80dc7c8c65587609c7673561704a00cd7143239ed5091447de5517d99fa",
+  "sha256": "dbcb6cee5cff28f6b73201145484c2df373545deb5e485c852581cb3f3eb61c2",
   "prices": {
     "dcPrice": 21,
     "acPrice": 18,

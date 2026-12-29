@@ -218,6 +218,49 @@ def browser_test():
             page.get_by_role('button',name='Reset range learning').click()
             assert page.evaluate("()=>__test.learned()") is None
             expect(page.locator('#learnStatus')).to_contain_text('dashboard')
+            # Browser Bluetooth diagnostics (website fallback when there is no native scanner), mocked bike.
+            assert 'writeValue' not in source and '726170300000' not in source, 'Bluetooth diagnostics must never write to the bike'
+            page.evaluate("""()=>{const T='5261a470-7465-4e48-b56f-726170100000';window.__ble={req:null,writes:0,reads:0,subs:0};
+              const mk=(u,props,vals)=>{let i=0,cb=null;const c={uuid:u,properties:props,
+                readValue:async()=>{__ble.reads++;if(props.denied)throw Object.assign(new Error('GATT operation not permitted.'),{name:'SecurityError'});const v=vals[Math.min(i++,vals.length-1)];return new DataView(new Uint8Array(v).buffer)},
+                addEventListener:(t,f)=>{cb=f},startNotifications:async()=>{__ble.subs++;setTimeout(()=>cb&&cb({target:{value:new DataView(new Uint8Array([9,8,7]).buffer)}}),50);return c},
+                writeValue:()=>{__ble.writes++},writeValueWithResponse:()=>{__ble.writes++},writeValueWithoutResponse:()=>{__ble.writes++}};return c};
+              const chars=()=>[mk('5261a470-7465-4e48-b56f-726170100001',{read:true},[[1,2,3,4],[1,2,3,5]]),mk('5261a470-7465-4e48-b56f-726170100002',{read:true},[[]]),
+                mk('5261a470-7465-4e48-b56f-726170100005',{read:true,notify:true},[[0]]),mk('5261a470-7465-4e48-b56f-726170100003',{read:true,denied:true},[[0]])];
+              const gatt={connected:true,connect:async()=>{gatt.connected=true;return gatt},disconnect(){gatt.connected=false},getPrimaryService:async u=>{if(u!==T)throw new Error('no');return{getCharacteristics:async()=>chars()}}};
+              navigator.bluetooth={requestDevice:async o=>{__ble.req=o;return{name:'Raptee-SECRET123',id:'AA:BB',gatt,addEventListener(){}}}}}""")
+            page.locator('[data-act=bleDiag]').click()
+            expect(page.locator('#bleLive')).not_to_be_checked()
+            # Default: each readable value once, no subscriptions, then disconnect.
+            page.locator('#bleConnBtn').click()
+            expect(page.locator('#bleState')).to_contain_text('Read once')
+            assert page.evaluate("()=>__ble.subs")==0 and page.evaluate("()=>__ble.reads")==4
+            assert 'single read' in page.locator('#bleOut').inner_text()
+            # Live listening: subscriptions plus repeated reads.
+            page.locator('#bleLive').check()
+            page.locator('#bleConnBtn').click()
+            expect(page.locator('#bleState')).to_contain_text('Live listening')
+            page.wait_for_timeout(2600)
+            report=page.locator('#bleOut').inner_text()
+            assert page.evaluate("()=>__ble.subs")==1, report
+            assert '726170100001 [read]' in report and '2 non-empty' in report and '1 changes' in report and 'length 4 bytes' in report, report
+            assert '0 non-empty · ' in report and 'SecurityError' in report and 'pairing' in report and 'live listening' in report, report
+            assert 'length 1/3 bytes' in report, report
+            assert 'SECRET123' not in report and 'AA:BB' not in report and '01 02 03 04' not in report, report
+            page.locator('#bleRaw').check()
+            assert '01 02 03 04' in page.locator('#bleOut').inner_text()
+            req=page.evaluate("()=>__ble.req")
+            assert req['optionalServices']==['5261a470-7465-4e48-b56f-726170100000'], req
+            page.locator('#bleStopBtn').click()
+            expect(page.locator('#bleState')).to_contain_text('Disconnected')
+            assert page.evaluate("()=>__ble.writes")==0
+            reads=page.evaluate("()=>__ble.reads");page.wait_for_timeout(2300)
+            assert page.evaluate("()=>__ble.reads")==reads, 'Polling continued after disconnect'
+            # Closing the screen while live listening disconnects.
+            page.locator('#bleConnBtn').click();expect(page.locator('#bleState')).to_contain_text('Live listening')
+            page.locator('#modal [data-act=close]').first.click()
+            reads=page.evaluate("()=>__ble.reads");page.wait_for_timeout(2300)
+            assert page.evaluate("()=>__ble.reads")==reads, 'Kept listening after the screen closed'
             # Charging networks load from the open dataset while the map data server is down.
             page.locator('[data-tab=plan]').click()
             blr=[[12.97,77.59],[12.74,77.83],[12.53,78.21],[12.68,78.62],[12.92,79.13],[12.93,79.33],[12.83,79.70],[12.97,79.94],[13.08,80.27]]

@@ -6,6 +6,14 @@ A no-subscription motorcycle and scooter ride planner, supporting electric and p
 - **Android APK:** https://spnk89z-cyber.github.io/ride-planner/download/
 - **Privacy:** https://spnk89z-cyber.github.io/ride-planner/privacy.html
 
+## Build 24: live listening in Bluetooth diagnostics (website)
+
+- Settings → Connected vehicle → Bluetooth diagnostics now works in the website in Chrome (Android or desktop) when the native scanner is not available. The installed APK's web view has no Web Bluetooth, so the APK keeps using the native scanner (Ride Planner+) or the existing notice, which now also points to the website.
+- Requests access only to the Raptee data service (`5261a470-…-726170100000`), so the browser blocks the write-only command service (`…726170300000`). There are no Bluetooth write calls in the app; a test enforces this.
+- **Live listening** (off by default): subscribes to the bike's updates and re-reads every 2 seconds for up to 3 minutes, so changing values show up. This is the deliberate exception to the native scanner's no-subscription rule, and it only runs from this screen. Off: each readable value is read once, then it disconnects. It stops when the screen closes, a ride starts, the bike disconnects, or after 3 minutes.
+- Report in the same format as the native scan: counts, changes, byte lengths and refused reads. No device name or address; raw values only if the rider turns them on. Nothing is uploaded. Values are not decoded or used for range yet.
+- Signed APK unchanged; web OTA update only.
+
 ## Build 23
 
 - Ending navigation clears the route from the map, planner and saved copies; Open last route restores it. A planned route also has a Clear route button.

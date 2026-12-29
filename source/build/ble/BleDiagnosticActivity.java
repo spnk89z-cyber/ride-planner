@@ -36,8 +36,10 @@ public final class BleDiagnosticActivity extends Activity {
     private BluetoothGattCharacteristic listenTarget;
     private BluetoothGattDescriptor listenDescriptor;
     private int listenState; // 0 idle, 1 enabling, 2 listening, 3 disabling
+    private String listenOutcome="not tested";
+    private long listenStartedAt,listenElapsedMs;
     private BleFormat.SampleStat notificationStats=new BleFormat.SampleStat();
-    private final Runnable listenTimeout=()->{disconnect();message("Notification setup or cleanup timed out. Reconnect to retry.");};
+    private final Runnable listenTimeout=()->{notificationStats.failed(-3);String result=listenState==1?"setup timed out":"cleanup timed out";disconnect();listenOutcome=result;listenStatus.setText("Notifications · "+listenOutcome+" · "+notificationStats.summary());message("Notification setup or cleanup timed out. Reconnect to retry.");};
     private final Runnable listenDeadline=()->stopListening("45-second listening window finished.");
     private TextView status;
     private Button scanButton, disconnectButton, reportButton;
@@ -268,6 +270,7 @@ public final class BleDiagnosticActivity extends Activity {
                 button(sampleReads,"Read · "+id.substring(id.length()-6),()->read(c));
             }
             listenButton.setEnabled(listenTarget!=null);
+            listenOutcome=listenTarget==null?"not available (CCCD missing)":"not tested";
             listenStatus.setText(listenTarget==null?"Standard notification setting unavailable.":"Optional listener ready; no verified vehicle values yet.");
             renderSampleRows();
         }
@@ -275,7 +278,7 @@ public final class BleDiagnosticActivity extends Activity {
     private void clearSamples(){
         stopSampling("Not connected");
         sampleTargets.clear();sampleBlocked.clear();for(BleFormat.SampleStat stats:sampleStats.values())stats.clearRaw();
-        sampleStats.clear();notificationStats.clearRaw();notificationStats=new BleFormat.SampleStat();listenTarget=null;listenDescriptor=null;
+        sampleStats.clear();notificationStats.clearRaw();notificationStats=new BleFormat.SampleStat();listenTarget=null;listenDescriptor=null;listenOutcome="not tested";listenStartedAt=0;listenElapsedMs=0;
         if(sampleRows!=null)sampleRows.removeAllViews();
         if(sampleReads!=null)sampleReads.removeAllViews();
         if(samplePanel!=null)samplePanel.setVisibility(android.view.View.GONE);
@@ -418,31 +421,32 @@ public final class BleDiagnosticActivity extends Activity {
     private void startListening(){
         if(!listenerAllowed()||sampling||pending!=null||listenState!=0)return;
         notificationStats.clearRaw();notificationStats=new BleFormat.SampleStat();
-        listenState=1;listenButton.setText("Stop listening");sampleButton.setEnabled(false);
+        listenState=1;listenOutcome="setup requested";listenStartedAt=0;listenElapsedMs=0;listenButton.setText("Stop listening");sampleButton.setEnabled(false);
         listenStatus.setText("Requesting standard notifications…");
-        if(!configureListener(true)){notificationStats.failed(-2);disconnect();message("Notification request unavailable. No vehicle commands sent.");return;}
+        if(!configureListener(true)){notificationStats.failed(-2);disconnect();listenOutcome="setup unavailable";listenStatus.setText("Notifications · "+listenOutcome);message("Notification request unavailable. No vehicle commands sent.");return;}
         ui.postDelayed(listenTimeout,READ_MS);
     }
     private void descriptorResult(BluetoothGatt g,BluetoothGattDescriptor d,int code){
         if(!visible||gatt!=g||d!=listenDescriptor||(listenState!=1&&listenState!=3))return;
         ui.removeCallbacks(listenTimeout);
-        if(code!=BluetoothGatt.GATT_SUCCESS){notificationStats.failed(code);disconnect();message("Notification configuration rejected ("+code+"). No retry or pairing attempted.");return;}
+        if(code!=BluetoothGatt.GATT_SUCCESS){String result=listenState==1?"setup rejected":"cleanup rejected";notificationStats.failed(code);disconnect();listenOutcome=result+" ("+code+")";listenStatus.setText("Notifications · "+listenOutcome);message("Notification configuration rejected ("+code+"). No retry or pairing attempted.");return;}
         if(listenState==1){
-            listenState=2;listenStatus.setText("Listening · waiting for the bike to send data.");
+            listenState=2;listenOutcome="listening";listenStartedAt=android.os.SystemClock.elapsedRealtime();listenStatus.setText("Listening · waiting for the bike to send data.");
             ui.postDelayed(listenDeadline,SAMPLE_MS);
         }else{
             try{gatt.setCharacteristicNotification(listenTarget,false);}catch(RuntimeException ignored){}
-            listenState=0;notificationStats.clearRaw();listenButton.setText("Listen for data · 45 seconds");sampleButton.setEnabled(true);
-            listenStatus.setText("Listening finished · "+notificationStats.summary());
+            listenState=0;listenOutcome="finished; "+listenOutcome;notificationStats.clearRaw();listenButton.setText("Listen for data · 45 seconds");sampleButton.setEnabled(true);
+            listenStatus.setText("Listening finished · "+(listenElapsedMs/1000)+" s · "+notificationStats.summary());
         }
     }
     private void stopListening(String reason){
         ui.removeCallbacks(listenDeadline);
         if(listenState==0)return;
         if(listenState==3)return;
-        if(listenState==1){disconnect();message("Stopped before notification setup completed.");return;}
-        listenState=3;listenStatus.setText(reason+" Turning off notifications…");
-        if(!configureListener(false)){notificationStats.failed(-2);disconnect();message("Disconnected after notification cleanup failed.");return;}
+        if(listenState==1){disconnect();listenOutcome="cancelled during setup";listenStatus.setText("Notifications · "+listenOutcome);message("Stopped before notification setup completed.");return;}
+        listenElapsedMs=listenStartedAt==0?0:Math.max(0,android.os.SystemClock.elapsedRealtime()-listenStartedAt);listenStartedAt=0;
+        listenState=3;listenOutcome=reason;listenStatus.setText(reason+" Turning off notifications…");
+        if(!configureListener(false)){notificationStats.failed(-2);disconnect();listenOutcome="cleanup unavailable";listenStatus.setText("Notifications · "+listenOutcome);message("Disconnected after notification cleanup failed.");return;}
         ui.postDelayed(listenTimeout,READ_MS);
     }
     private void notification(BluetoothGatt g,BluetoothGattCharacteristic c,byte[] value){
@@ -457,7 +461,8 @@ public final class BleDiagnosticActivity extends Activity {
         stopSampling("Disconnected.");
         ui.removeCallbacks(listenTimeout);ui.removeCallbacks(listenDeadline);
         if(gatt!=null&&listenTarget!=null&&listenState!=0)try{gatt.setCharacteristicNotification(listenTarget,false);}catch(RuntimeException ignored){}
-        listenState=0;notificationStats.clearRaw();
+        if(listenState!=0){if(listenStartedAt!=0)listenElapsedMs=Math.max(0,android.os.SystemClock.elapsedRealtime()-listenStartedAt);listenOutcome="disconnected before completion";}
+        listenStartedAt=0;listenState=0;notificationStats.clearRaw();
         if(listenButton!=null){listenButton.setEnabled(false);listenButton.setText("Listen for data · 45 seconds");}
         if(listenStatus!=null)listenStatus.setText("Disconnected · "+notificationStats.summary());
         if(connectionTimeout!=null)ui.removeCallbacks(connectionTimeout);connectionTimeout=null;
@@ -476,8 +481,10 @@ public final class BleDiagnosticActivity extends Activity {
             report.append("Raptee sample statistics (not decoded telemetry):\n");
             for(Map.Entry<String,BleFormat.SampleStat> entry:sampleStats.entrySet())report.append(entry.getKey()).append(" ").append(entry.getValue().summary()).append('\n');
         }
-        if(notificationStats.count+notificationStats.empty+notificationStats.errors>0)
-            report.append("Raptee notifications (not decoded telemetry): ").append(notificationStats.summary()).append('\n');
+        if(!sampleStats.isEmpty()){
+            long elapsed=listenStartedAt==0?listenElapsedMs:Math.max(0,android.os.SystemClock.elapsedRealtime()-listenStartedAt);
+            report.append("Raptee notification test (not decoded telemetry): ").append(listenOutcome).append(" · ").append(elapsed/1000).append(" s · ").append(notificationStats.summary()).append('\n');
+        }
         ClipboardManager clipboard=(ClipboardManager)getSystemService(Context.CLIPBOARD_SERVICE);
         if(clipboard!=null){clipboard.setPrimaryClip(ClipData.newPlainText("BLE service inventory",report.toString()));message("Report copied. Paste it into your private support chat.");}
     }
